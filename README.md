@@ -1,4 +1,4 @@
-# TrabajoPracticoDiseño
+# TP-DESO-Grupo02
 Trabajo Practico de Diseño de Sistemas entrega 7 y 8
 
 ## Requisitos
