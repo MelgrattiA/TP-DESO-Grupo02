@@ -6,7 +6,6 @@ import jakarta.persistence.FetchType;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
-import jakarta.persistence.UniqueConstraint;
 import jakarta.persistence.Id;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
@@ -17,11 +16,7 @@ import lombok.NoArgsConstructor;
 import lombok.Setter;
 
 @Entity
-@Table(
-        name = "cuestionario",
-        uniqueConstraints = @UniqueConstraint(
-                name = "uk_cuestionario_clave_puesto",
-                columnNames = {"clave", "codigo_puesto"}))
+@Table(name = "cuestionario")
 @Getter
 @Setter
 @NoArgsConstructor
@@ -56,8 +51,8 @@ public class Cuestionario {
     private Candidato candidato;
 
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "codigo_puesto", nullable = false)
-    private Puesto puesto;
+    @JoinColumn(name = "id_evaluacion", nullable = false)
+    private Evaluacion evaluacion;
 
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "estado_id", nullable = false)
