@@ -22,7 +22,8 @@ import lombok.RequiredArgsConstructor;
 public class OrdenMeritoController {
 
     private final GestorOrdenMerito gestorOrdenMerito;
-
+    //busca los puestos por codigo, nombre y/o empresa, si no ingresa ninguno de los tres,
+    //informa al usuario que debe ingresar al menos uno de los tres parametros
     @GetMapping("/puestos")
     public List<PuestoOrdenMeritoDTO> buscarPuestos(
             @RequestParam(required = false) String codigo,
@@ -30,7 +31,7 @@ public class OrdenMeritoController {
             @RequestParam(required = false) String empresa) {
         return gestorOrdenMerito.buscarPuestos(codigo, nombre, empresa);
     }
-
+    //genera el reporte de orden de mérito para un puesto específico 
     @GetMapping("/puestos/{codigoPuesto}/reporte")
     public ReporteOrdenMeritoDTO generarReporte(
             @PathVariable String codigoPuesto) {
