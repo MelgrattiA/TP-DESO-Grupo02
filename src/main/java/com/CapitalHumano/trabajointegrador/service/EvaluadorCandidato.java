@@ -218,7 +218,11 @@ public class EvaluadorCandidato {
 
         //creacion de evaluacion
         Puesto puesto = puestoDAO.getReferenceById(codigoPuesto);
-        Evaluacion evaluacion = Evaluacion.builder().puesto(puesto).build();
+        long numEvaluacion = evaluacionDAO.cantidadEvaluacionesPuesto(puesto.getCodigoPuesto());
+        Evaluacion evaluacion = Evaluacion.builder()
+            .numeroEvaluacion(numEvaluacion + 1)
+            .puesto(puesto)
+            .build();
         evaluacionDAO.save(evaluacion);
         
         //se crea un cuestionario por cada candidato y se lo agreaga a la lista de cuestionarios
@@ -239,4 +243,6 @@ public class EvaluadorCandidato {
 
         cuestionarioDAO.saveAll(evaluaciones);
     }
+
+    
 }
