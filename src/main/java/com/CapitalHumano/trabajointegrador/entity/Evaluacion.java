@@ -33,7 +33,7 @@ public class Evaluacion {
     private Long id;
 
     @Column (name = "numero_evaluacion", nullable = false)
-    private Integer numeroEvaluacion;
+    private Long numeroEvaluacion;
 
     @ManyToOne (fetch = FetchType.LAZY, optional = false)
     @JoinColumn (name = "codigo_puesto", nullable = false)
