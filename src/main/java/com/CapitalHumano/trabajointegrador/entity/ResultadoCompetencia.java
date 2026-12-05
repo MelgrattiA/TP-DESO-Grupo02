@@ -32,20 +32,12 @@ public class ResultadoCompetencia {
     private BigDecimal puntajeObtenido;
 
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumns(
-            value = {
-                @JoinColumn(
-                        name = "clave_cuestionario",
-                        referencedColumnName = "clave",
-                        insertable = false,
-                        updatable = false),
-                @JoinColumn(
-                        name = "codigo_puesto",
-                        referencedColumnName = "codigo_puesto",
-                        insertable = false,
-                        updatable = false)
-            },
-            foreignKey = @ForeignKey(name = "fk_resultado_cuestionario_puesto"))
+    @JoinColumn(
+            name = "clave_cuestionario",
+            referencedColumnName = "clave",
+            insertable = false,
+            updatable = false,
+            foreignKey = @ForeignKey(name = "fk_resultado_cuestionario"))
     private Cuestionario cuestionario;
 
     @ManyToOne(fetch = FetchType.LAZY, optional = false)

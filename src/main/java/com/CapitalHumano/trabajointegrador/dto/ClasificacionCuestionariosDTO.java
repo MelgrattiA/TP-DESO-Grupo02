@@ -6,10 +6,12 @@ import java.util.List;
 import java.util.Map;
 
 public record ClasificacionCuestionariosDTO(
-        List<String> cuestionariosAprobados,
-        List<String> cuestionariosDesaprobados,
-        Map<String, List<String>> cuestionariosSinCompletarPorEstado,
-        Map<String, InconsistenciaCuestionarioDTO> cuestionariosInconsistentes) {
+                                            List<String> cuestionariosAprobados,
+                                            List<String> cuestionariosDesaprobados,
+                                            Map<String, List<String>> cuestionariosSinCompletarPorEstado,
+                                            Map<String, InconsistenciaCuestionarioDTO> cuestionariosInconsistentes
+                                            ) 
+{
 
     public ClasificacionCuestionariosDTO {
         cuestionariosAprobados = List.copyOf(cuestionariosAprobados);

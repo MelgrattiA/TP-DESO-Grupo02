@@ -11,10 +11,12 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.CapitalHumano.trabajointegrador.dto.ClasificacionCuestionariosDTO;
+import com.CapitalHumano.trabajointegrador.dto.EvaluacionesResponse;
 import com.CapitalHumano.trabajointegrador.dto.OrdenMeritoDTO;
 import com.CapitalHumano.trabajointegrador.dto.OrdenMeritoIncompletoDTO;
 import com.CapitalHumano.trabajointegrador.entity.CaracteristicaPuesto;
 import com.CapitalHumano.trabajointegrador.entity.Cuestionario;
+import com.CapitalHumano.trabajointegrador.entity.Evaluacion;
 import com.CapitalHumano.trabajointegrador.dto.PuestoOrdenMeritoDTO;
 import com.CapitalHumano.trabajointegrador.dto.ReporteOrdenMeritoDTO;
 import com.CapitalHumano.trabajointegrador.entity.ResultadoCompetencia;
@@ -22,6 +24,7 @@ import com.CapitalHumano.trabajointegrador.exception.PuestoNoEncontradoException
 import com.CapitalHumano.trabajointegrador.exception.PuestoSinCompetenciasException;
 import com.CapitalHumano.trabajointegrador.repository.CaracteristicaPuestoDAO;
 import com.CapitalHumano.trabajointegrador.repository.CuestionarioDAO;
+import com.CapitalHumano.trabajointegrador.repository.EvaluacionDAO;
 import com.CapitalHumano.trabajointegrador.repository.PuestoDAO;
 import com.CapitalHumano.trabajointegrador.repository.PuestoOrdenMeritoProjection;
 import com.CapitalHumano.trabajointegrador.repository.ResultadoCompetenciaDAO;
@@ -40,11 +43,18 @@ public class GestorOrdenMerito {
     private final CuestionarioDAO cuestionarioDAO;
     private final CaracteristicaPuestoDAO caracteristicaPuestoDAO;
     private final ResultadoCompetenciaDAO resultadoCompetenciaDAO;
+    private final EvaluacionDAO evaluacionDAO;
 
     public List<Cuestionario> obtenerCuestionarios(String codigoPuesto) {
         return cuestionarioDAO.buscarTodosPorCodigoPuesto(
                 validarCodigoPuesto(codigoPuesto));
     }
+
+    public List<Cuestionario> obtenerCuestionariosPorEvaluaciones(String codigoPuesto, List<Long> numeroEvaluaciones) 
+    {      
+        return cuestionarioDAO.buscarPorCodigoPuestoYNumeroEvaluaciones(codigoPuesto, numeroEvaluaciones);
+    }
+
 
     public List<CaracteristicaPuesto> obtenerCaracteristicasPuesto(
             String codigoPuesto) {
@@ -52,9 +62,22 @@ public class GestorOrdenMerito {
                 validarCodigoPuesto(codigoPuesto));
     }
 
-    public List<ResultadoCompetencia> obtenerResultadosCompetencia(
-            String codigoPuesto,
-            List<String> clavesCuestionarios) {
+    // obtiene las evaluaciones para un puesto específico
+    public List<EvaluacionesResponse> obtenerEvaluaciones(String codigoPuesto) 
+    {
+        String codigoValidado = validarCodigoPuesto(codigoPuesto);
+        
+        validarPuestoExistente(codigoValidado);
+        
+        List<Evaluacion> evaluaciones = evaluacionDAO.findByPuestoCodigoPuesto(codigoValidado);
+
+        return evaluaciones.stream()
+                .map(evaluacion -> new EvaluacionesResponse(evaluacion.getNumeroEvaluacion()))
+                .toList();
+    }
+
+    public List<ResultadoCompetencia> obtenerResultadosCompetencia(String codigoPuesto, List<String> clavesCuestionarios) 
+    {
         String codigoValidado = validarCodigoPuesto(codigoPuesto);
         if (clavesCuestionarios == null) {
             throw new IllegalArgumentException(
@@ -69,14 +92,12 @@ public class GestorOrdenMerito {
                     "Las claves de cuestionarios no pueden ser nulas ni vacías");
         }
 
-        return resultadoCompetenciaDAO.buscarPorPuestoYCuestionarios(
-                codigoValidado,
-                clavesCuestionarios.stream().distinct().toList());
+        return resultadoCompetenciaDAO.buscarPorPuestoYCuestionarios(codigoValidado,clavesCuestionarios.stream().distinct().toList());
     }
 
     @Transactional(readOnly = true)
-    public ClasificacionCuestionariosDTO clasificarCuestionariosPorPuesto(
-            String codigoPuesto) {
+    public ClasificacionCuestionariosDTO clasificarCuestionariosPorPuesto(String codigoPuesto) 
+    {
         String codigoValidado = validarCodigoPuesto(codigoPuesto);
         validarPuestoExistente(codigoValidado);
         List<CaracteristicaPuesto> caracteristicas =
@@ -86,27 +107,28 @@ public class GestorOrdenMerito {
         return clasificarCuestionarios(
                 codigoValidado, caracteristicas, cuestionarios);
     }
-
+    //anda
     @Transactional(readOnly = true)
-    public ReporteOrdenMeritoDTO generarReporteOrdenMerito(String codigoPuesto) {
+    public ReporteOrdenMeritoDTO generarReporteOrdenMeritoParaTodos(String codigoPuesto) {
         String codigoValidado = validarCodigoPuesto(codigoPuesto);
+     
         validarPuestoExistente(codigoValidado);
-        List<CaracteristicaPuesto> caracteristicas =
-                obtenerCaracteristicasPuesto(codigoValidado);
+     
+        List<CaracteristicaPuesto> caracteristicas = obtenerCaracteristicasPuesto(codigoValidado);
+     
         validarCaracteristicasConfiguradas(caracteristicas);
+        
         List<Cuestionario> cuestionarios = obtenerCuestionarios(codigoValidado);
-        ClasificacionCuestionariosDTO clasificacion =
-                clasificarCuestionarios(
-                        codigoValidado, caracteristicas, cuestionarios);
+                
+        ClasificacionCuestionariosDTO clasificacion = clasificarCuestionarios(codigoValidado, caracteristicas, cuestionarios);
 
         Map<String, Cuestionario> cuestionariosPorClave = new HashMap<>();
-        cuestionarios.forEach(cuestionario ->
-                cuestionariosPorClave.put(cuestionario.getClave(), cuestionario));
+
+        cuestionarios.forEach(cuestionario -> cuestionariosPorClave.put(cuestionario.getClave(), cuestionario));
 
         List<OrdenMeritoDTO> aprobados = new ArrayList<>();
-        for (int indice = 0;
-                indice < clasificacion.cuestionariosAprobados().size();
-                indice++) {
+        for (int indice = 0; indice < clasificacion.cuestionariosAprobados().size(); indice++) 
+        {
             String clave = clasificacion.cuestionariosAprobados().get(indice);
             aprobados.add(aOrdenMeritoDTO(
                     buscarCuestionario(cuestionariosPorClave, clave),
@@ -137,74 +159,128 @@ public class GestorOrdenMerito {
                 aprobados, desaprobados, sinCompletarPorEstado);
     }
 
-    private ClasificacionCuestionariosDTO clasificarCuestionarios(
-            String codigoPuesto,
-            List<CaracteristicaPuesto> caracteristicas,
-            List<Cuestionario> cuestionarios) {
+    //lo estamos revisando
+     @Transactional(readOnly = true)
+    public ReporteOrdenMeritoDTO generarReporteOrdenMeritoPorEvaluaciones(String codigoPuesto, List<Long> numeroEvaluaciones) 
+    {
+        String codigoValidado = validarCodigoPuesto(codigoPuesto);
+     
+        validarPuestoExistente(codigoValidado);
+     
+        List<CaracteristicaPuesto> caracteristicas = obtenerCaracteristicasPuesto(codigoValidado);
+     
+        validarCaracteristicasConfiguradas(caracteristicas);
+        
+        List<Cuestionario> cuestionarios = obtenerCuestionariosPorEvaluaciones(codigoValidado, numeroEvaluaciones);
+                
+        ClasificacionCuestionariosDTO clasificacion = clasificarCuestionarios(codigoValidado, caracteristicas, cuestionarios);
+
+        Map<String, Cuestionario> cuestionariosPorClave = new HashMap<>();
+
+        cuestionarios.forEach(cuestionario -> cuestionariosPorClave.put(cuestionario.getClave(), cuestionario));
+
+        List<OrdenMeritoDTO> aprobados = new ArrayList<>();
+        for (int indice = 0; indice < clasificacion.cuestionariosAprobados().size(); indice++) 
+        {
+            String clave = clasificacion.cuestionariosAprobados().get(indice);
+            aprobados.add(aOrdenMeritoDTO(
+                    buscarCuestionario(cuestionariosPorClave, clave),
+                    indice + 1,
+                    true));
+        }
+
+        List<OrdenMeritoDTO> desaprobados =
+                clasificacion.cuestionariosDesaprobados().stream()
+                        .map(clave -> aOrdenMeritoDTO(
+                                buscarCuestionario(cuestionariosPorClave, clave),
+                                null,
+                                false))
+                        .toList();
+
+        Map<String, List<OrdenMeritoIncompletoDTO>> sinCompletarPorEstado =
+                new LinkedHashMap<>();
+        clasificacion.cuestionariosSinCompletarPorEstado().forEach(
+                (estado, claves) -> sinCompletarPorEstado.put(
+                        estado,
+                        claves.stream()
+                                .map(clave -> aOrdenMeritoIncompletoDTO(
+                                        buscarCuestionario(
+                                                cuestionariosPorClave, clave)))
+                                .toList()));
+
+        return new ReporteOrdenMeritoDTO(
+                aprobados, desaprobados, sinCompletarPorEstado);
+    }
+
+
+
+    //anda
+    private ClasificacionCuestionariosDTO clasificarCuestionarios(String codigoPuesto,  List<CaracteristicaPuesto> caracteristicas,  List<Cuestionario> cuestionarios) 
+    {
         Map<String, List<String>> sinCompletarPorEstado = new LinkedHashMap<>();
-        ESTADOS_SIN_COMPLETAR.forEach(estado ->
-                sinCompletarPorEstado.put(estado, new ArrayList<>()));
+        
+        ESTADOS_SIN_COMPLETAR.forEach(estado -> sinCompletarPorEstado.put(estado, new ArrayList<>()));
+        
         List<Cuestionario> cuestionariosAprobados = new ArrayList<>();
+        
         List<String> desaprobados = new ArrayList<>();
-        Map<String, ClasificacionCuestionariosDTO.InconsistenciaCuestionarioDTO>
-                inconsistentes = new LinkedHashMap<>();
+      
+        Map<String, ClasificacionCuestionariosDTO.InconsistenciaCuestionarioDTO> inconsistentes = new LinkedHashMap<>();
 
         if (cuestionarios.isEmpty()) {
             return new ClasificacionCuestionariosDTO(
                     List.of(), desaprobados, sinCompletarPorEstado, inconsistentes);
         }
 
-        List<String> clavesCuestionarios = cuestionarios.stream()
-                .map(Cuestionario::getClave)
-                .toList();
-        Map<String, Map<Integer, ResultadoCompetencia>> resultadosPorCuestionario =
-                new HashMap<>();
-        obtenerResultadosCompetencia(codigoPuesto, clavesCuestionarios)
-                .forEach(resultado -> resultadosPorCuestionario
-                        .computeIfAbsent(
-                                resultado.getId().getClaveCuestionario(),
-                                clave -> new HashMap<>())
-                        .put(
-                                resultado.getId().getCodigoCompetencia(),
-                                resultado));
+        List<String> clavesCuestionarios = cuestionarios.stream().map(Cuestionario::getClave).toList();
 
-        for (Cuestionario cuestionario : cuestionarios) {
+        Map<String, Map<Integer, ResultadoCompetencia>> resultadosPorCuestionario = new HashMap<>();
+        
+        obtenerResultadosCompetencia(codigoPuesto, clavesCuestionarios)
+                        .forEach(resultado -> resultadosPorCuestionario
+                        .computeIfAbsent( resultado.getId().getClaveCuestionario(), clave -> new HashMap<>())
+                        .put(resultado.getId().getCodigoCompetencia(),resultado));
+        
+        for (Cuestionario cuestionario : cuestionarios) 
+        {
             String claveCuestionario = cuestionario.getClave();
             String estado = cuestionario.getEstado().getNombre();
-            if (!ESTADO_COMPLETO.equals(estado)) {
-                sinCompletarPorEstado
-                        .computeIfAbsent(estado, clave -> new ArrayList<>())
-                        .add(claveCuestionario);
-                continue;
-            }
+            if (!ESTADO_COMPLETO.equals(estado)) 
+                {
+                        sinCompletarPorEstado
+                                .computeIfAbsent(estado, clave -> new ArrayList<>())
+                                .add(claveCuestionario);
+                        
+                        continue;
+                }
 
-            Map<Integer, ResultadoCompetencia> resultados =
-                    resultadosPorCuestionario.getOrDefault(
-                            claveCuestionario, Map.of());
+            Map<Integer, ResultadoCompetencia> resultados = resultadosPorCuestionario.getOrDefault(claveCuestionario, Map.of());
+           
             List<Integer> competenciasFaltantes = new ArrayList<>();
+          
             boolean cumplePonderacionesMinimas = true;
-            for (CaracteristicaPuesto caracteristica : caracteristicas) {
-                Integer codigoCompetencia =
-                        caracteristica.getCompetencia().getCodigo();
-                ResultadoCompetencia resultado =
-                        resultados.get(codigoCompetencia);
-                if (resultado == null || resultado.getPuntajeObtenido() == null) {
-                    competenciasFaltantes.add(codigoCompetencia);
-                    continue;
+            
+            for (CaracteristicaPuesto caracteristica : caracteristicas) 
+                {
+                        Integer codigoCompetencia =
+                                caracteristica.getCompetencia().getCodigo();
+
+                        ResultadoCompetencia resultado = resultados.get(codigoCompetencia);
+                        if (resultado == null || resultado.getPuntajeObtenido() == null) 
+                        {
+                                competenciasFaltantes.add(codigoCompetencia);
+                                continue;
+                        }
+                        if (resultado.getPuntajeObtenido().compareTo(caracteristica.getPonderacionMinima()) < 0) 
+                        {
+                                cumplePonderacionesMinimas = false;
+                        }
                 }
-                if (resultado.getPuntajeObtenido()
-                        .compareTo(caracteristica.getPonderacionMinima()) < 0) {
-                    cumplePonderacionesMinimas = false;
-                }
-            }
 
             boolean puntajeFinalAusente = cuestionario.getPuntajeFinal() == null;
+
             if (!competenciasFaltantes.isEmpty() || puntajeFinalAusente) {
-                inconsistentes.put(
-                        claveCuestionario,
-                        new ClasificacionCuestionariosDTO.InconsistenciaCuestionarioDTO(
-                                competenciasFaltantes,
-                                puntajeFinalAusente));
+                inconsistentes.put( claveCuestionario, new ClasificacionCuestionariosDTO.InconsistenciaCuestionarioDTO(competenciasFaltantes,puntajeFinalAusente));
                 continue;
             }
 

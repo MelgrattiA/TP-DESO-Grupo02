@@ -32,7 +32,8 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor 
 public class PreguntaController {
     private final GestorPregunta gestorPregunta;
-   
+   //busca la pregunta por competencia, factor y/o pregunta, si no ingresa ninguno de los tres,
+   //informa al usuario que debe ingresar al menos uno de los tres parametros
     @GetMapping 
     public ResponseEntity<?> buscarPreguntas(
         @RequestParam(required = false) String competencia,
@@ -45,7 +46,7 @@ public class PreguntaController {
                 return ResponseEntity.badRequest().body(e.getMessage());
             }
         }
-
+    //crea una nueva pregunta
     @PostMapping
     public ResponseEntity<PreguntaCreadaDTO> crearPregunta(
             @Valid @RequestBody CrearPreguntaRequest solicitud) {
@@ -53,30 +54,31 @@ public class PreguntaController {
                 .body(gestorPregunta.crearPregunta(solicitud));
     }
 
+    //restaura una pregunta eliminada  
     @PostMapping("/{codigo}/restaurar")
     public ResponseEntity<CandidatoRestauracionPreguntaDTO> restaurarPregunta(
             @PathVariable Integer codigo) {
         return ResponseEntity.ok(gestorPregunta.restaurarPregunta(codigo));
     }
-
+    //lista todas las competencias disponibles
     @GetMapping("/competencias")
     public ResponseEntity<List<CompetenciaCatalogoDTO>> listarCompetencias() {
         return ResponseEntity.ok(gestorPregunta.listarCompetenciasDisponibles());
     }
-
+    //lista todos los factores disponibles para una competencia específica
     @GetMapping("/competencias/{codigoCompetencia}/factores")
     public ResponseEntity<List<FactorCatalogoDTO>> listarFactores(
             @PathVariable Integer codigoCompetencia) {
         return ResponseEntity.ok(
                 gestorPregunta.listarFactoresDisponibles(codigoCompetencia));
     }
-
+    //lista todas las opciones de respuesta disponibles
     @GetMapping("/opciones-respuesta")
     public ResponseEntity<List<OpcionRespuestaCatalogoDTO>> listarOpcionesRespuesta() {
         return ResponseEntity.ok(
                 gestorPregunta.listarOpcionesRespuestaDisponibles());
     }
-
+    //lista todos los items disponibles para una opción de respuesta específica
     @GetMapping("/opciones-respuesta/{idOpcionRespuesta}/items")
     public ResponseEntity<List<ItemOpcionCatalogoDTO>> listarItemsOpcionRespuesta(
             @PathVariable Long idOpcionRespuesta) {

@@ -14,6 +14,7 @@ import com.CapitalHumano.trabajointegrador.entity.CaracteristicaPuesto;
 import com.CapitalHumano.trabajointegrador.entity.CaracteristicaPuestoId;
 import com.CapitalHumano.trabajointegrador.entity.Competencia;
 import com.CapitalHumano.trabajointegrador.entity.Cuestionario;
+import com.CapitalHumano.trabajointegrador.entity.Evaluacion;
 import com.CapitalHumano.trabajointegrador.entity.EstadoCuestionario;
 import com.CapitalHumano.trabajointegrador.entity.Puesto;
 import com.CapitalHumano.trabajointegrador.entity.ResultadoCompetencia;
@@ -24,7 +25,9 @@ import jakarta.persistence.EntityManager;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -45,22 +48,29 @@ class GestorOrdenMeritoIntegrationTest {
     @Autowired
     private GestorOrdenMerito gestorOrdenMerito;
 
+    private final Map<String, Evaluacion> evaluacionesPorPuestoYNumero =
+            new HashMap<>();
+
     @BeforeEach
     void prepararDatos() {
+        evaluacionesPorPuestoYNumero.clear();
+
         Puesto puesto = crearPuesto("P-100", "Analista", "Acme", false);
         Puesto otroPuesto = crearPuesto("P-200", "Analista Senior", "Globex", false);
         crearPuesto("P-400", "Diseñador", "Acme", false);
         crearPuesto("P-300", "Analista Eliminado", "Acme", true);
 
+        Evaluacion primeraEvaluacion = obtenerOCrearEvaluacion(puesto, 1L);
+        Evaluacion segundaEvaluacion = obtenerOCrearEvaluacion(puesto, 2L);
         Candidato candidato = crearCandidato(1, "Gomez");
         Candidato otroCandidato = crearCandidato(2, "Perez");
 
-        crearCuestionario("Q-1", puesto, candidato, 3);
-        crearCuestionario("Q-2", puesto, candidato, 3);
-        crearCuestionario("Q-3", puesto, otroCandidato, 2);
-        crearCuestionario("Q-5", puesto, candidato, 1);
-        crearCuestionario("Q-6", puesto, otroCandidato, 4);
-        crearCuestionario("Q-7", puesto, otroCandidato, 5);
+        crearCuestionario("Q-1", primeraEvaluacion, candidato, 3);
+        crearCuestionario("Q-2", primeraEvaluacion, candidato, 3);
+        crearCuestionario("Q-3", segundaEvaluacion, otroCandidato, 2);
+        crearCuestionario("Q-5", primeraEvaluacion, candidato, 1);
+        crearCuestionario("Q-6", segundaEvaluacion, otroCandidato, 4);
+        crearCuestionario("Q-7", segundaEvaluacion, otroCandidato, 5);
         crearCuestionario("Q-4", otroPuesto, otroCandidato, 3);
 
         Competencia competenciaActiva = crearCompetencia(101, "Comunicación", false);
@@ -154,6 +164,107 @@ class GestorOrdenMeritoIntegrationTest {
     }
 
     @Test
+    void obtieneSoloLasEvaluacionesDelPuestoSeleccionado() {
+        assertThat(gestorOrdenMerito.obtenerEvaluaciones("P-100"))
+                .extracting(evaluacion -> evaluacion.getNumeroEvaluacion())
+                .containsExactlyInAnyOrder(1L, 2L);
+    }
+
+    @Test
+    void devuelveVacioSiElPuestoNoTieneEvaluaciones() {
+        assertThat(gestorOrdenMerito.obtenerEvaluaciones("P-400")).isEmpty();
+    }
+
+    @Test
+    void rechazaObtenerEvaluacionesDeUnPuestoInexistente() {
+        assertThatThrownBy(() -> gestorOrdenMerito.obtenerEvaluaciones("P-999"))
+                .isInstanceOf(PuestoNoEncontradoException.class)
+                .hasMessage("No se encontró el puesto: P-999");
+    }
+
+    @Test
+    void generaReporteSoloConCuestionariosDeLaEvaluacionSeleccionada() {
+        ReporteOrdenMeritoDTO reporte =
+                gestorOrdenMerito.generarReporteOrdenMeritoPorEvaluaciones(
+                        "P-100", List.of(1L));
+
+        assertThat(reporte.desaprobados())
+                .extracting(OrdenMeritoDTO::claveCuestionario)
+                .containsExactly("Q-1");
+        assertThat(reporte.cuestionariosSinCompletarPorEstado().get("Activo"))
+                .extracting(OrdenMeritoIncompletoDTO::claveCuestionario)
+                .containsExactly("Q-5");
+        assertThat(reporte.cuestionariosSinCompletarPorEstado().get("En Proceso"))
+                .isEmpty();
+    }
+
+    @Test
+    void ordenaAprobadosDeLasEvaluacionesSeleccionadasPorPuntaje() {
+        Puesto puesto = entityManager.getReference(Puesto.class, "P-100");
+        Candidato candidato = entityManager.getReference(Candidato.class, 1);
+        Competencia comunicacion = entityManager.getReference(Competencia.class, 101);
+        Competencia analisis = entityManager.getReference(Competencia.class, 102);
+
+        crearCuestionario(
+                "Q-E1-BAJO",
+                obtenerOCrearEvaluacion(puesto, 1L),
+                candidato,
+                3);
+        crearCuestionario(
+                "Q-E1-ALTO",
+                obtenerOCrearEvaluacion(puesto, 1L),
+                candidato,
+                3);
+        crearCuestionario(
+                "Q-E2-OTRO",
+                obtenerOCrearEvaluacion(puesto, 2L),
+                candidato,
+                3);
+
+        actualizarPuntajeFinal("Q-E1-BAJO", new BigDecimal("8.00"));
+        actualizarPuntajeFinal("Q-E1-ALTO", new BigDecimal("9.00"));
+        actualizarPuntajeFinal("Q-E2-OTRO", new BigDecimal("10.00"));
+
+        for (String clave : List.of(
+                "Q-E1-BAJO", "Q-E1-ALTO", "Q-E2-OTRO")) {
+            crearResultado(clave, puesto, comunicacion, new BigDecimal("4.25"));
+            crearResultado(clave, puesto, analisis, new BigDecimal("6.75"));
+        }
+
+        ReporteOrdenMeritoDTO reporte =
+                gestorOrdenMerito.generarReporteOrdenMeritoPorEvaluaciones(
+                        "P-100", List.of(1L));
+
+        assertThat(reporte.aprobados())
+                .extracting(OrdenMeritoDTO::claveCuestionario)
+                .containsExactly("Q-E1-ALTO", "Q-E1-BAJO");
+        assertThat(reporte.aprobados())
+                .extracting(OrdenMeritoDTO::posicion)
+                .containsExactly(1, 2);
+    }
+
+    @Test
+    void combinaEvaluacionesSeleccionadasSinIncluirOtrasEvaluaciones() {
+        ReporteOrdenMeritoDTO reporte =
+                gestorOrdenMerito.generarReporteOrdenMeritoPorEvaluaciones(
+                        "P-100", List.of(1L, 2L));
+
+        List<String> clavesIncluidas = new ArrayList<>();
+        reporte.aprobados().forEach(dto ->
+                clavesIncluidas.add(dto.claveCuestionario()));
+        reporte.desaprobados().forEach(dto ->
+                clavesIncluidas.add(dto.claveCuestionario()));
+        reporte.cuestionariosSinCompletarPorEstado().values().stream()
+                .flatMap(List::stream)
+                .map(OrdenMeritoIncompletoDTO::claveCuestionario)
+                .forEach(clavesIncluidas::add);
+
+        assertThat(clavesIncluidas)
+                .containsExactlyInAnyOrder("Q-1", "Q-3", "Q-5", "Q-6", "Q-7")
+                .doesNotContain("Q-2", "Q-4");
+    }
+
+    @Test
     void rechazaClasificarUnPuestoSinCompetencias() {
         assertThatThrownBy(() ->
                 gestorOrdenMerito.clasificarCuestionariosPorPuesto("P-400"))
@@ -164,7 +275,7 @@ class GestorOrdenMeritoIntegrationTest {
     @Test
     void distingueUnPuestoInexistenteDeUnoSinCompetencias() {
         assertThatThrownBy(() ->
-                gestorOrdenMerito.generarReporteOrdenMerito("P-999"))
+                gestorOrdenMerito.generarReporteOrdenMeritoParaTodos("P-999"))
                 .isInstanceOf(PuestoNoEncontradoException.class)
                 .hasMessage("No se encontró el puesto: P-999");
     }
@@ -226,7 +337,7 @@ class GestorOrdenMeritoIntegrationTest {
         crearResultado("Q-9", puesto, analisis, new BigDecimal("6.75"));
 
         ReporteOrdenMeritoDTO reporte =
-                gestorOrdenMerito.generarReporteOrdenMerito("P-100");
+                gestorOrdenMerito.generarReporteOrdenMeritoParaTodos("P-100");
 
         assertThat(reporte.aprobados())
                 .extracting(OrdenMeritoDTO::claveCuestionario)
@@ -494,11 +605,20 @@ class GestorOrdenMeritoIntegrationTest {
             Puesto puesto,
             Candidato candidato,
             Integer idEstado) {
+        crearCuestionario(
+                clave, obtenerOCrearEvaluacion(puesto, 1L), candidato, idEstado);
+    }
+
+    private void crearCuestionario(
+            String clave,
+            Evaluacion evaluacion,
+            Candidato candidato,
+            Integer idEstado) {
         LocalDateTime fechaInicio =
                 LocalDateTime.of(2026, 11, 20, 9, 0).plusDays(idEstado);
         Cuestionario cuestionario = Cuestionario.builder()
                 .clave(clave)
-                .puesto(puesto)
+                .evaluacion(evaluacion)
                 .candidato(candidato)
                 .estado(entityManager.getReference(EstadoCuestionario.class, idEstado))
                 .fechaInicio(fechaInicio)
@@ -509,6 +629,20 @@ class GestorOrdenMeritoIntegrationTest {
                 .puntajeFinal(idEstado == 3 ? new BigDecimal("8.50") : null)
                 .build();
         entityManager.persist(cuestionario);
+    }
+
+    private Evaluacion obtenerOCrearEvaluacion(
+            Puesto puesto,
+            Long numeroEvaluacion) {
+        String clave = puesto.getCodigoPuesto() + ":" + numeroEvaluacion;
+        return evaluacionesPorPuestoYNumero.computeIfAbsent(clave, ignored -> {
+            Evaluacion evaluacion = Evaluacion.builder()
+                    .numeroEvaluacion(numeroEvaluacion)
+                    .puesto(puesto)
+                    .build();
+            entityManager.persist(evaluacion);
+            return evaluacion;
+        });
     }
 
     private void actualizarPuntajeFinal(String clave, BigDecimal puntajeFinal) {
