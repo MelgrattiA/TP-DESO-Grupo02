@@ -21,6 +21,7 @@ import com.CapitalHumano.trabajointegrador.repository.CandidatoDAO;
 import com.CapitalHumano.trabajointegrador.repository.CaracteristicaPuestoDAO;
 import com.CapitalHumano.trabajointegrador.repository.CuestionarioDAO;
 import com.CapitalHumano.trabajointegrador.repository.EstadoCuestionarioDAO;
+import com.CapitalHumano.trabajointegrador.repository.EvaluacionDAO;
 import com.CapitalHumano.trabajointegrador.repository.FactorDAO;
 import com.CapitalHumano.trabajointegrador.repository.PreguntaDAO;
 import com.CapitalHumano.trabajointegrador.repository.PuestoDAO;
@@ -29,6 +30,7 @@ import jakarta.transaction.Transactional;
 
 import com.CapitalHumano.trabajointegrador.entity.Factor;
 import com.CapitalHumano.trabajointegrador.entity.EstadoCuestionario;
+import com.CapitalHumano.trabajointegrador.entity.Evaluacion;
 import com.CapitalHumano.trabajointegrador.entity.ConfiguracionSistema;
 
 import lombok.RequiredArgsConstructor;
@@ -45,6 +47,7 @@ public class EvaluadorCandidato {
     private final CuestionarioDAO cuestionarioDAO;
     private final EstadoCuestionarioDAO estadoCuestionarioDAO;
     private final ConfiguracionSistemaService configuracionSistemaService;
+    private final EvaluacionDAO evaluacionDAO;
 
     // Para generar claves
     private static final String CARACTERES_CLAVE = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
@@ -208,11 +211,21 @@ public class EvaluadorCandidato {
 
     @Transactional
     public void guardarInformacion(List<CandidatoClaveDTO> candidatosLista, String codigoPuesto) {
+        //creacion de los datos necesarios para crear los cuestionarios
         List<Cuestionario> evaluaciones = new ArrayList<Cuestionario>();
-        Puesto puesto = puestoDAO.getReferenceById(codigoPuesto);
         LocalDateTime now = LocalDateTime.now();
         EstadoCuestionario estadoActivo = estadoCuestionarioDAO.getReferenceById(1);
 
+        //creacion de evaluacion
+        Puesto puesto = puestoDAO.getReferenceById(codigoPuesto);
+        long numEvaluacion = evaluacionDAO.cantidadEvaluacionesPuesto(puesto.getCodigoPuesto());
+        Evaluacion evaluacion = Evaluacion.builder()
+            .numeroEvaluacion(numEvaluacion + 1)
+            .puesto(puesto)
+            .build();
+        evaluacionDAO.save(evaluacion);
+        
+        //se crea un cuestionario por cada candidato y se lo agreaga a la lista de cuestionarios
         for (CandidatoClaveDTO c : candidatosLista) {
             Candidato candidato = candidatoDAO.getReferenceById(c.getNro_candidato());
 
@@ -221,7 +234,7 @@ public class EvaluadorCandidato {
                     .fechaCreacion(now)
                     .cantidadAccesos(0)
                     .candidato(candidato)
-                    .puesto(puesto)
+                    .evaluacion(evaluacion)
                     .estado(estadoActivo)
                     .build();
 
@@ -230,4 +243,6 @@ public class EvaluadorCandidato {
 
         cuestionarioDAO.saveAll(evaluaciones);
     }
+
+    
 }
