@@ -13,12 +13,13 @@ import com.CapitalHumano.trabajointegrador.entity.Cuestionario;
 @Repository
 public interface CuestionarioDAO extends JpaRepository<Cuestionario, String> {
 
+        // Busca todos los cuestionarios asociados a un puesto específico, incluyendo la información del candidato y el estado del cuestionario.
     @Query("""
             SELECT DISTINCT c
             FROM Cuestionario c
             JOIN FETCH c.candidato
             JOIN FETCH c.estado
-            WHERE c.puesto.codigoPuesto = :codigoPuesto
+            WHERE c.evaluacion.puesto.codigoPuesto = :codigoPuesto
             """)
     List<Cuestionario> buscarTodosPorCodigoPuesto(
             @Param("codigoPuesto") String codigoPuesto);
@@ -41,4 +42,13 @@ public interface CuestionarioDAO extends JpaRepository<Cuestionario, String> {
     List <Integer> buscarActivosOenProceso(
         @Param ("listaID") List <Integer> listaIdCandidatos
     );
+
+
+        @Query("""
+                SELECT c
+                FROM Cuestionario c
+                WHERE c.evaluacion.puesto.codigoPuesto = :codigoPuesto
+                AND c.evaluacion.numeroEvaluacion IN :numeroEvaluaciones
+        """)
+    List<Cuestionario> buscarPorCodigoPuestoYNumeroEvaluaciones(String codigoPuesto, List<Long> numeroEvaluaciones);
 }

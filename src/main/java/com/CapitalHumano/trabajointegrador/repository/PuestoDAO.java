@@ -24,8 +24,10 @@ public interface PuestoDAO extends JpaRepository<Puesto, String> {
                    COUNT(c.clave) FILTER (WHERE c.estado_id = 3)
                        AS "evaluacionesCompletas"
             FROM puesto p
+            LEFT JOIN evaluacion e
+                ON e.codigo_puesto = p.codigo_puesto
             LEFT JOIN cuestionario c
-                ON c.codigo_puesto = p.codigo_puesto
+                ON c.id_evaluacion = e.id
             WHERE p.eliminado = false
               AND (:codigo IS NULL OR LOWER(p.codigo_puesto)
                    LIKE LOWER(CONCAT('%', :codigo, '%')))
