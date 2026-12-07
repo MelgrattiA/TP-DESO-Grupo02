@@ -56,7 +56,7 @@ docker cp .\inicializar_db_postgres.txt "${containerId}:/tmp/inicializar_db_post
 docker compose exec -T postgres psql -U admin -d gestion_evaluaciones -v ON_ERROR_STOP=1 -f /tmp/inicializar_db_postgres.txt
 ```
 
-El archivo inserta datos de demostración y el fixture del CU026 (`T0260001`). No crea ni elimina tablas. Puede volver a ejecutarse si necesitás restaurar los datos de prueba; el fixture CU026 se reinicia para poder repetir el flujo. Para ejecutar solo ese fixture, existe `src/main/resources/db/manual/prueba_cu026.sql`; se carga de la misma manera, reemplazando `inicializar_db_postgres.txt` por `prueba_cu026.sql` en los comandos.
+El archivo inserta datos de demostración, las evaluaciones asociadas a sus puestos y el fixture del CU026 (`T0260001`). Los cuestionarios se asocian a una evaluación (`id_evaluacion`), y la evaluación identifica el puesto y su número. No crea ni elimina tablas. Puede volver a ejecutarse si necesitás restaurar los datos de prueba; el fixture CU026 se reinicia para poder repetir el flujo. Para ejecutar solo ese fixture, existe `src/main/resources/db/manual/prueba_cu026.sql`; se carga de la misma manera, reemplazando `inicializar_db_postgres.txt` por `prueba_cu026.sql` en los comandos.
 
 ## Iniciar el frontend
 
@@ -76,4 +76,3 @@ npm.cmd run dev
 - Preguntas: http://localhost:3000/api/preguntas
 - Orden de mérito: http://localhost:3000/api/orden-merito
 - Completar cuestionario: http://localhost:3000/api/cuestionario/instrucciones?clave=T0260001
-
