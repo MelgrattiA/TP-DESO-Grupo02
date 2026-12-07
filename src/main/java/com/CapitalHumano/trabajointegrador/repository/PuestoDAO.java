@@ -7,6 +7,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
+import com.CapitalHumano.trabajointegrador.dto.PuestoDTO;
 import com.CapitalHumano.trabajointegrador.entity.Puesto;
 
 @Repository
@@ -42,4 +43,21 @@ public interface PuestoDAO extends JpaRepository<Puesto, String> {
             @Param("codigo") String codigo,
             @Param("nombre") String nombre,
             @Param("empresa") String empresa);
+
+    @Query("""
+        SELECT p
+        FROM Puesto p
+        WHERE p.eliminado = false
+        AND (:codigo IS NULL OR LOWER(p.codigo_puesto) 
+            LIKE LOWER(CONCAT('%', :codigo, '%')))
+        AND (:nombre IS NULL OR LOWER(p.nombre_puesto) 
+            LIKE LOWER(CONCAT('%', :nombre, '%')))
+        AND (:empresa IS NULL OR LOWER(p.empresa) 
+            LIKE LOWER(CONCAT('%', :empresa, '%')))
+    """)
+    public List<Puesto> buscarPuestos (
+        @Param("codigo") String codigo,
+        @Param("nombre") String nombre,
+        @Param("empresa") String empresa
+    );
 }

@@ -11,7 +11,7 @@ import org.springframework.stereotype.Service;
 import com.CapitalHumano.trabajointegrador.dto.CandidatoClaveDTO;
 import com.CapitalHumano.trabajointegrador.dto.CandidatoDTO;
 import com.CapitalHumano.trabajointegrador.dto.CompetenciaPonderadaDTO;
-import com.CapitalHumano.trabajointegrador.dto.PuestoEvaluadoDTO;
+import com.CapitalHumano.trabajointegrador.dto.PuestoDTO;
 import com.CapitalHumano.trabajointegrador.entity.Candidato;
 import com.CapitalHumano.trabajointegrador.entity.CaracteristicaPuesto;
 import com.CapitalHumano.trabajointegrador.entity.Competencia;
@@ -89,9 +89,9 @@ public class EvaluadorCandidato {
         return gestorCuestionario.buscarActivoOEnProcesoLista(listaIdCandidatos);
     }
 
-    public List<PuestoEvaluadoDTO> obtenerPuestos() {
+    public List<PuestoDTO> obtenerPuestos() {
         List<Puesto> puestosLista = puestoDAO.findByEliminadoFalse();
-        ArrayList<PuestoEvaluadoDTO> puestoEvalDTO = new ArrayList<PuestoEvaluadoDTO>();
+        ArrayList<PuestoDTO> puestoEvalDTO = new ArrayList<PuestoDTO>();
 
         for (Puesto p : puestosLista) {
             puestoEvalDTO.add(generarPuestoEvaluadoDTO(p));
@@ -100,12 +100,12 @@ public class EvaluadorCandidato {
         return puestoEvalDTO;
     }
 
-    private PuestoEvaluadoDTO generarPuestoEvaluadoDTO(Puesto puesto) {
+    private PuestoDTO generarPuestoEvaluadoDTO(Puesto puesto) {
         String nombre = puesto.getNombrePuesto();
         String empresa = puesto.getEmpresa();
         String codigo = puesto.getCodigoPuesto();
 
-        return new PuestoEvaluadoDTO(nombre, empresa, codigo);
+        return new PuestoDTO(nombre, empresa, codigo);
     }
 
     public List<CompetenciaPonderadaDTO> buscarCompetenciasEvaluarValidas(String codPuesto) {
