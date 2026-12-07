@@ -48,9 +48,9 @@ public interface PuestoDAO extends JpaRepository<Puesto, String> {
         SELECT p
         FROM Puesto p
         WHERE p.eliminado = false
-        AND (:codigo IS NULL OR LOWER(p.codigo_puesto) 
+        AND (:codigo IS NULL OR LOWER(p.codigoPuesto) 
             LIKE LOWER(CONCAT('%', :codigo, '%')))
-        AND (:nombre IS NULL OR LOWER(p.nombre_puesto) 
+        AND (:nombre IS NULL OR LOWER(p.nombrePuesto) 
             LIKE LOWER(CONCAT('%', :nombre, '%')))
         AND (:empresa IS NULL OR LOWER(p.empresa) 
             LIKE LOWER(CONCAT('%', :empresa, '%')))
