@@ -27,6 +27,7 @@ import com.CapitalHumano.trabajointegrador.entity.CaracteristicaPuesto;
 import com.CapitalHumano.trabajointegrador.entity.Competencia;
 import com.CapitalHumano.trabajointegrador.entity.ConfiguracionSistema;
 import com.CapitalHumano.trabajointegrador.entity.Factor;
+import com.CapitalHumano.trabajointegrador.service.estado.EstadoCuestionarioState;
 import com.CapitalHumano.trabajointegrador.repository.BloquePreguntaDAO;
 import com.CapitalHumano.trabajointegrador.repository.CaracteristicaPuestoDAO;
 import com.CapitalHumano.trabajointegrador.repository.CuestionarioDAO;
@@ -53,12 +54,6 @@ import java.math.RoundingMode;
 
 @Service
 public class GestorCuestionario {
-
-    private static final String ESTADO_NORMAL = "normal";
-    private static final String ESTADO_MAX_ACCESOS = "max-accesos";
-    private static final String ESTADO_TIEMPO_COMPLETAR = "tiempo-completar";
-    private static final String ESTADO_TIEMPO_INICIO = "tiempo-inicio";
-    private static final String ESTADO_COMPLETO = "completo";
 
     private final CuestionarioDAO cuestionarioDAO;
     private final EstadoCuestionarioDAO estadoCuestionarioDAO;
@@ -109,20 +104,28 @@ public class GestorCuestionario {
         Cuestionario cuestionario = cuestionarioDAO.findById(claveCuestionario)
                 .orElseThrow(() -> new IllegalArgumentException(
                         "No existe el cuestionario indicado"));
-        Integer estadoActual = cuestionario.getEstado().getIdEstadoCuestionario();
-        if (estadoActual != 1 && estadoActual != 2) {
+        EstadoCuestionarioState estadoActual = EstadoCuestionarioState.desdeId(
+                cuestionario.getEstado().getIdEstadoCuestionario());
+        if (!estadoActual.permiteIniciar()) {
             throw new IllegalStateException(
                     "El cuestionario no está disponible para iniciar o continuar");
         }
 
-        EstadoInstruccionesCuestionarioDTO disponibilidad =
-                validarAccesoYTiempo(cuestionario, configuracion);
+        EstadoCuestionarioState.Decision decision =
+                estadoActual.evaluar(cuestionario, configuracion);
+        if (decision.nuevoEstadoId() != null) {
+            actualizarEstadoCuestionario(
+                    cuestionario,
+                    decision.nuevoEstadoId(),
+                    decision.accion());
+        }
+        EstadoInstruccionesCuestionarioDTO disponibilidad = decision.respuesta();
         if (!disponibilidad.isPuedeContinuar()) {
             throw new IllegalStateException(disponibilidad.getMensaje());
         }
 
         // Los bloques se generan al aceptar, evitando duplicarlos si ya existían.
-        if (cuestionario.getEstado().getIdEstadoCuestionario() == 1) {
+        if (estadoActual == EstadoCuestionarioState.ACTIVO) {
             if (!bloquePreguntaDAO.existsByCuestionarioClave(claveCuestionario)) {
                 asociarPreguntasAZar(
                         cuestionario,
@@ -147,7 +150,8 @@ public class GestorCuestionario {
         cuestionario.setCantidadAccesos(cuestionario.getCantidadAccesos() + 1);
 
         // Cada ingreso válido deja el cuestionario en estado En Proceso.
-        cuestionario.setEstado(estadoCuestionarioDAO.findById(2)
+        cuestionario.setEstado(estadoCuestionarioDAO.findById(
+                        EstadoCuestionarioState.EN_PROCESO.getId())
                 .orElseThrow(() -> new IllegalStateException(
                         "No existe el estado En Proceso")));
 
@@ -191,134 +195,17 @@ public class GestorCuestionario {
                 .orElseThrow(() -> new IllegalArgumentException(
                         "No existe el cuestionario indicado"));
 
-        Integer idEstado = cuestionario.getEstado().getIdEstadoCuestionario();
-
-        if (idEstado == 1 || idEstado == 2) {
-            return validarAccesoYTiempo(cuestionario, configuracion);
-        }
-
-        // Se valida el estado del cuestionario y se devuelve el mensaje correspondiente.
-        if (idEstado == 4) {
-            boolean excedioAccesos = (cuestionario.getCantidadAccesos() != null)
-                    && cuestionario.getCantidadAccesos()
-                            >= configuracion.getMaximoAccesos();
-            if (excedioAccesos) {
-                return new EstadoInstruccionesCuestionarioDTO(
-                        ESTADO_MAX_ACCESOS,
-                        "Superaste la cantidad maxima de accesos permitidos al cuestionario.",
-                        false,
-                        configuracion.getInstruccionesCuestionario(),
-                        configuracion.getCantidadPreguntasPorBloque(),
-                        configuracion.getCantidadPreguntasPorFactor(),
-                        configuracion.getMaximoAccesos(),
-                        configuracion.getTiempoMaximoCompletarDias(),
-                        configuracion.getTiempoMaximoActivoDias());
-            }
-            return new EstadoInstruccionesCuestionarioDTO(
-                    ESTADO_TIEMPO_COMPLETAR,
-                    "Se supero el tiempo limite para terminar de completar el cuestionario.",
-                    false,
-                    configuracion.getInstruccionesCuestionario(),
-                    configuracion.getCantidadPreguntasPorBloque(),
-                    configuracion.getCantidadPreguntasPorFactor(),
-                    configuracion.getMaximoAccesos(),
-                    configuracion.getTiempoMaximoCompletarDias(),
-                    configuracion.getTiempoMaximoActivoDias());
-        }
-
-        // Se valida el estado del cuestionario y se devuelve el mensaje correspondiente.
-        if (idEstado == 5) {
-            return new EstadoInstruccionesCuestionarioDTO(
-                    ESTADO_TIEMPO_INICIO,
-                    "Se supero el tiempo limite para iniciar el cuestionario.",
-                    false,
-                    configuracion.getInstruccionesCuestionario(),
-                    configuracion.getCantidadPreguntasPorBloque(),
-                    configuracion.getCantidadPreguntasPorFactor(),
-                    configuracion.getMaximoAccesos(),
-                    configuracion.getTiempoMaximoCompletarDias(),
-                    configuracion.getTiempoMaximoActivoDias());
-        }
-
-        // Se valida el estado del cuestionario y se devuelve el mensaje correspondiente.
-        if (idEstado == 3) {
-            return new EstadoInstruccionesCuestionarioDTO(
-                    ESTADO_COMPLETO,
-                    "Este cuestionario ya fue completado.",
-                    false,
-                    configuracion.getInstruccionesCuestionario(),
-                    configuracion.getCantidadPreguntasPorBloque(),
-                    configuracion.getCantidadPreguntasPorFactor(),
-                    configuracion.getMaximoAccesos(),
-                    configuracion.getTiempoMaximoCompletarDias(),
-                    configuracion.getTiempoMaximoActivoDias());
-        }
-
-        throw new IllegalStateException("El cuestionario posee un estado no soportado");
-    }
-
-    private EstadoInstruccionesCuestionarioDTO validarAccesoYTiempo(
-            Cuestionario cuestionario,
-            ConfiguracionSistema configuracion) {
-        Integer idEstado = cuestionario.getEstado().getIdEstadoCuestionario();
-
-        // Verificar acceso
-        if (!cuestionario.verificarAcceso(configuracion.getMaximoAccesos())) {
+        EstadoCuestionarioState estado = EstadoCuestionarioState.desdeId(
+                cuestionario.getEstado().getIdEstadoCuestionario());
+        EstadoCuestionarioState.Decision decision =
+                estado.evaluar(cuestionario, configuracion);
+        if (decision.nuevoEstadoId() != null) {
             actualizarEstadoCuestionario(
                     cuestionario,
-                    4,
-                    "Cuestionario incompleto por superar accesos máximos");
-            return new EstadoInstruccionesCuestionarioDTO(
-                    ESTADO_MAX_ACCESOS,
-                    "Superaste la cantidad maxima de accesos permitidos al cuestionario.",
-                    false,
-                    configuracion.getInstruccionesCuestionario(),
-                    configuracion.getCantidadPreguntasPorBloque(),
-                    configuracion.getCantidadPreguntasPorFactor(),
-                    configuracion.getMaximoAccesos(),
-                    configuracion.getTiempoMaximoCompletarDias(),
-                    configuracion.getTiempoMaximoActivoDias());
+                    decision.nuevoEstadoId(),
+                    decision.accion());
         }
-
-        LocalDateTime fechaInicioLimite = idEstado == 1
-                ? cuestionario.getFechaCreacion()
-                : cuestionario.getFechaInicio();
-        int diasLimite = idEstado == 1
-                ? configuracion.getTiempoMaximoActivoDias()
-                : configuracion.getTiempoMaximoCompletarDias();
-        if (fechaInicioLimite != null
-                && LocalDateTime.now().isAfter(fechaInicioLimite.plusDays(diasLimite))) {
-            boolean estabaEnProceso = idEstado == 2;
-            actualizarEstadoCuestionario(
-                    cuestionario,
-                    estabaEnProceso ? 4 : 5,
-                    "Cuestionario vencido por superar el tiempo máximo");
-            return new EstadoInstruccionesCuestionarioDTO(
-                    estabaEnProceso
-                            ? ESTADO_TIEMPO_COMPLETAR
-                            : ESTADO_TIEMPO_INICIO,
-                    estabaEnProceso
-                            ? "Se supero el tiempo limite para terminar de completar el cuestionario."
-                            : "Se supero el tiempo limite para iniciar el cuestionario.",
-                    false,
-                    configuracion.getInstruccionesCuestionario(),
-                    configuracion.getCantidadPreguntasPorBloque(),
-                    configuracion.getCantidadPreguntasPorFactor(),
-                    configuracion.getMaximoAccesos(),
-                    configuracion.getTiempoMaximoCompletarDias(),
-                    configuracion.getTiempoMaximoActivoDias());
-        }
-
-        return new EstadoInstruccionesCuestionarioDTO(
-                ESTADO_NORMAL,
-                "",
-                true,
-                configuracion.getInstruccionesCuestionario(),
-                configuracion.getCantidadPreguntasPorBloque(),
-                configuracion.getCantidadPreguntasPorFactor(),
-                configuracion.getMaximoAccesos(),
-                configuracion.getTiempoMaximoCompletarDias(),
-                configuracion.getTiempoMaximoActivoDias());
+        return decision.respuesta();
     }
 
     public List<Pregunta> asociarPreguntasAZar(Cuestionario cuestionario,
@@ -340,7 +227,7 @@ public class GestorCuestionario {
         // Se buscan las competencias evaluadas para el puesto del cuestionario.
         List<Competencia> competencias =
                 caracteristicaPuestoDAO.buscarCompetenciasEvaluadas(
-                        cuestionario.getPuesto().getCodigoPuesto());
+                        cuestionario.getEvaluacion().getPuesto().getCodigoPuesto());
 
 
         // Se recorren las competencias y se seleccionan preguntas aleatorias de cada factor.
@@ -446,7 +333,9 @@ public class GestorCuestionario {
         Cuestionario cuestionario = cuestionarioDAO.findById(claveCuestionario)
                 .orElseThrow(() -> new IllegalArgumentException(
                         "No existe el cuestionario indicado"));
-        if (cuestionario.getEstado().getIdEstadoCuestionario() != 2) {
+        if (EstadoCuestionarioState.desdeId(
+                cuestionario.getEstado().getIdEstadoCuestionario())
+                != EstadoCuestionarioState.EN_PROCESO) {
             throw new IllegalStateException(
                     "El cuestionario no se encuentra en proceso");
         }
@@ -520,7 +409,7 @@ public class GestorCuestionario {
             calcularPuntajes(cuestionario);
             actualizarEstadoCuestionario(
                     cuestionario,
-                    3,
+                    EstadoCuestionarioState.COMPLETO.getId(),
                     "Cuestionario completado");
             cuestionario.setFechaFinalizacion(LocalDateTime.now());
             cuestionarioDAO.save(cuestionario);
@@ -570,7 +459,7 @@ public class GestorCuestionario {
         // Se buscan las competencias evaluadas para el puesto del cuestionario.
         List<CaracteristicaPuesto> caracteristicas =
                 caracteristicaPuestoDAO.buscarCaracteristicaPuesto(
-                        cuestionario.getPuesto().getCodigoPuesto());
+                        cuestionario.getEvaluacion().getPuesto().getCodigoPuesto());
         if (caracteristicas.isEmpty()) {
             throw new IllegalStateException(
                     "El puesto no tiene competencias evaluadas");
@@ -608,7 +497,7 @@ public class GestorCuestionario {
             // Se crea el ID compuesto para el resultado de la competencia.
             ResultadoCompetenciaId id = ResultadoCompetenciaId.builder()
                     .claveCuestionario(cuestionario.getClave())
-                    .codigoPuesto(cuestionario.getPuesto().getCodigoPuesto())
+                    .codigoPuesto(cuestionario.getEvaluacion().getPuesto().getCodigoPuesto())
                     .codigoCompetencia(codigoCompetencia)
                     .build();
 
@@ -680,6 +569,8 @@ public class GestorCuestionario {
                 .accion(registroDTO.getAccion())
                 .build());
     }
+
+
 
     public List<Integer> buscarActivoOEnProcesoLista(List<Integer> listaIdCandidatos){
         return cuestionarioDAO.buscarActivosOenProceso(listaIdCandidatos);
