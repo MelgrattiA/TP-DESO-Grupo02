@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   aplicarPegadoMayusculas,
@@ -241,9 +241,68 @@ export default function OrdenMeritoPage() {
   const [busquedaRealizada, setBusquedaRealizada] = useState(false);
   const [puestoSeleccionado, setPuestoSeleccionado] = useState(null);
   const [reporte, setReporte] = useState(null);
+  const [puestoParaReporte, setPuestoParaReporte] = useState(null);
+  const [selectorEvaluacionAbierto, setSelectorEvaluacionAbierto] =
+    useState(false);
+  const [evaluacionesDisponibles, setEvaluacionesDisponibles] = useState([]);
+  const [evaluacionesSeleccionadas, setEvaluacionesSeleccionadas] = useState([]);
+  const [seleccionarTodas, setSeleccionarTodas] = useState(false);
 
   const [cargando, setCargando] = useState(false);
   const [mensajeError, setMensajeError] = useState("");
+  const [mensajeErrorSelector, setMensajeErrorSelector] = useState("");
+  const dialogoRef = useRef(null);
+  const tituloDialogoRef = useRef(null);
+  const cargandoRef = useRef(cargando);
+
+  useEffect(() => {
+    cargandoRef.current = cargando;
+  }, [cargando]);
+
+  useEffect(() => {
+    if (!selectorEvaluacionAbierto) return undefined;
+
+    const elementoEnfocadoPreviamente = document.activeElement;
+    tituloDialogoRef.current?.focus();
+
+    const manejarTecla = (event) => {
+      if (event.key === "Escape" && !cargandoRef.current) {
+        setSelectorEvaluacionAbierto(false);
+        return;
+      }
+
+      if (event.key !== "Tab") return;
+      const elementosEnfocables = dialogoRef.current?.querySelectorAll(
+        'button:not([disabled]), input:not([disabled])'
+      );
+      if (!elementosEnfocables?.length) return;
+
+      const primero = elementosEnfocables[0];
+      const ultimo = elementosEnfocables[elementosEnfocables.length - 1];
+      if (
+        event.shiftKey &&
+        (document.activeElement === primero ||
+          document.activeElement === tituloDialogoRef.current)
+      ) {
+        event.preventDefault();
+        ultimo.focus();
+      } else if (!event.shiftKey && document.activeElement === ultimo) {
+        event.preventDefault();
+        primero.focus();
+      }
+    };
+
+    document.addEventListener("keydown", manejarTecla);
+    return () => {
+      document.removeEventListener("keydown", manejarTecla);
+      if (
+        elementoEnfocadoPreviamente instanceof HTMLElement &&
+        elementoEnfocadoPreviamente.isConnected
+      ) {
+        elementoEnfocadoPreviamente.focus();
+      }
+    };
+  }, [selectorEvaluacionAbierto]);
 
   const crearHandlerCambioMayusculas = (setter, maxLength) => (e) => {
     const input = e.target;
@@ -339,16 +398,10 @@ export default function OrdenMeritoPage() {
     if (cargando) return;
     setMensajeError("");
 
-    // Flujo alternativo 6.A: el puesto no posee evaluaciones
-    if (!puesto.candidatos || puesto.candidatos === 0) {
-      setMensajeError("El puesto no posee evaluaciones.");
-      return;
-    }
-
     try {
       setCargando(true);
       const res = await fetch(
-        `${API_BASE}/puestos/${encodeURIComponent(puesto.codigo)}/reporte`
+        `${API_BASE}/puestos/${encodeURIComponent(puesto.codigo)}/evaluaciones`
       );
 
       if (!res.ok) {
@@ -357,25 +410,85 @@ export default function OrdenMeritoPage() {
         return;
       }
 
-      const data = await res.json();
-      const sinCompletarTotal = Object.values(
-        data.cuestionariosSinCompletarPorEstado || {}
-      ).reduce((acc, lista) => acc + (lista?.length || 0), 0);
-
-      if (
-        (data.aprobados?.length || 0) === 0 &&
-        (data.desaprobados?.length || 0) === 0 &&
-        sinCompletarTotal === 0
-      ) {
+      const evaluaciones = await res.json();
+      if (!Array.isArray(evaluaciones)) {
+        setMensajeError("El servidor devolvió una lista de evaluaciones inválida.");
+        return;
+      }
+      if (evaluaciones.length === 0) {
         setMensajeError("El puesto no posee evaluaciones.");
         return;
       }
 
-      setPuestoSeleccionado(puesto);
-      setReporte(data);
-      setVista("reporte");
+      setPuestoParaReporte(puesto);
+      setEvaluacionesDisponibles(evaluaciones);
+      setEvaluacionesSeleccionadas([]);
+      setSeleccionarTodas(false);
+      setMensajeErrorSelector("");
+      setSelectorEvaluacionAbierto(true);
     } catch {
       setMensajeError("No se pudo conectar con el servidor backend.");
+    } finally {
+      setCargando(false);
+    }
+  };
+
+  const cerrarSelectorEvaluaciones = () => {
+    if (cargando) return;
+    setSelectorEvaluacionAbierto(false);
+    setPuestoParaReporte(null);
+    setEvaluacionesDisponibles([]);
+    setEvaluacionesSeleccionadas([]);
+    setSeleccionarTodas(false);
+    setMensajeErrorSelector("");
+  };
+
+  const handleSeleccionarEvaluacion = (numeroEvaluacion, seleccionada) => {
+    setSeleccionarTodas(false);
+    setEvaluacionesSeleccionadas((actuales) =>
+      seleccionada
+        ? [...actuales, numeroEvaluacion]
+        : actuales.filter((numero) => numero !== numeroEvaluacion)
+    );
+    setMensajeErrorSelector("");
+  };
+
+  const handleGenerarReporte = async () => {
+    if (cargando || !puestoParaReporte) return;
+    if (!seleccionarTodas && evaluacionesSeleccionadas.length === 0) {
+      setMensajeErrorSelector("Seleccione una evaluación o la opción TODAS.");
+      return;
+    }
+
+    try {
+      setCargando(true);
+      setMensajeErrorSelector("");
+      const params = new URLSearchParams();
+      if (!seleccionarTodas) {
+        evaluacionesSeleccionadas.forEach((numero) =>
+          params.append("numeroEvaluaciones", String(numero))
+        );
+      }
+      const query = params.toString();
+      const url = `${API_BASE}/puestos/${encodeURIComponent(
+        puestoParaReporte.codigo
+      )}/reporte${query ? `?${query}` : ""}`;
+      const res = await fetch(url);
+
+      if (!res.ok) {
+        const msg = await extraerMensajeError(res);
+        setMensajeErrorSelector(msg);
+        return;
+      }
+
+      const data = await res.json();
+      setPuestoSeleccionado(puestoParaReporte);
+      setReporte(data);
+      setVista("reporte");
+      setSelectorEvaluacionAbierto(false);
+      setPuestoParaReporte(null);
+    } catch {
+      setMensajeErrorSelector("No se pudo conectar con el servidor backend.");
     } finally {
       setCargando(false);
     }
@@ -625,6 +738,113 @@ export default function OrdenMeritoPage() {
           </button>
         )}
       </footer>
+
+      {selectorEvaluacionAbierto && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 print:hidden"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget) {
+              cerrarSelectorEvaluaciones();
+            }
+          }}
+        >
+          <section
+            ref={dialogoRef}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="selector-evaluacion-titulo"
+            aria-describedby="selector-evaluacion-descripcion"
+            aria-busy={cargando}
+            className="w-full max-w-lg rounded-lg border border-gray-500 bg-white p-6 shadow-xl"
+          >
+            <h2
+              id="selector-evaluacion-titulo"
+              ref={tituloDialogoRef}
+              tabIndex={-1}
+              className="text-lg font-semibold"
+            >
+              Seleccionar evaluación/es
+            </h2>
+            <p
+              id="selector-evaluacion-descripcion"
+              className="mt-1 text-sm text-gray-700"
+            >
+              {puestoParaReporte?.nombrePuesto} — {puestoParaReporte?.empresa} (
+              {puestoParaReporte?.codigo})
+            </p>
+
+            <fieldset className="mt-5 max-h-72 space-y-3 overflow-y-auto border border-gray-300 p-4">
+              <legend className="px-1 text-sm font-medium">
+                Evaluaciones disponibles
+              </legend>
+              <label className="flex cursor-pointer items-center gap-3 text-sm">
+                <input
+                  type="checkbox"
+                  checked={seleccionarTodas}
+                  disabled={cargando}
+                  onChange={(event) => {
+                    setSeleccionarTodas(event.target.checked);
+                    setEvaluacionesSeleccionadas([]);
+                    setMensajeErrorSelector("");
+                  }}
+                  className="h-4 w-4 accent-black"
+                />
+                <span>TODAS</span>
+              </label>
+              {evaluacionesDisponibles.map((evaluacion) => (
+                <label
+                  key={evaluacion.numeroEvaluacion}
+                  className="flex cursor-pointer items-center gap-3 text-sm"
+                >
+                  <input
+                    type="checkbox"
+                    checked={evaluacionesSeleccionadas.includes(
+                      evaluacion.numeroEvaluacion
+                    )}
+                    disabled={cargando || seleccionarTodas}
+                    onChange={(event) =>
+                      handleSeleccionarEvaluacion(
+                        evaluacion.numeroEvaluacion,
+                        event.target.checked
+                      )
+                    }
+                    className="h-4 w-4 accent-black"
+                  />
+                  <span>Evaluación {evaluacion.numeroEvaluacion}</span>
+                </label>
+              ))}
+            </fieldset>
+
+            {mensajeErrorSelector && (
+              <p role="alert" className="mt-4 text-sm text-rose-700">
+                {mensajeErrorSelector}
+              </p>
+            )}
+
+            <div className="mt-6 flex justify-end gap-3">
+              <button
+                type="button"
+                onClick={cerrarSelectorEvaluaciones}
+                disabled={cargando}
+                className="rounded border border-gray-500 px-5 py-2 text-sm font-medium hover:bg-gray-100 disabled:opacity-50"
+              >
+                Cancelar
+              </button>
+              <button
+                type="button"
+                onClick={handleGenerarReporte}
+                disabled={
+                  cargando ||
+                  (!seleccionarTodas && evaluacionesSeleccionadas.length === 0)
+                }
+                className="rounded bg-black px-5 py-2 text-sm font-medium text-white hover:bg-gray-800 disabled:opacity-50"
+              >
+                {cargando ? "Generando..." : "Emitir orden de mérito"}
+              </button>
+            </div>
+          </section>
+        </div>
+      )}
     </div>
   );
 }

@@ -2,8 +2,10 @@
 -- Primero inicia la aplicacion para que JPA cree las tablas
 -- (spring.jpa.hibernate.ddl-auto=update). Luego ejecuta:
 --   psql -U admin -h localhost -d gestion_evaluaciones -f inicializar_db_postgres.txt
--- Los IDs son fijos; los conflictos con registros ya cargados se omiten o actualizan
--- segun corresponda, y el cuestionario T0260001 se limpia para poder repetirse.
+-- Los IDs explicitos son fijos; los IDs de evaluacion los genera la base.
+-- Los conflictos con datos ya cargados se omiten o actualizan segun corresponda,
+-- y el cuestionario T0260001 se limpia para poder repetirse.
+-- Cada cuestionario se vincula a una evaluacion, que a su vez identifica el puesto.
 -- Este archivo no crea ni borra la base de datos o sus tablas.
 
 \set ON_ERROR_STOP on
@@ -220,18 +222,50 @@ VALUES
     ('PUESTO02', 3, 50.00)
 ON CONFLICT DO NOTHING;
 
+INSERT INTO evaluacion (numero_evaluacion, codigo_puesto)
+VALUES
+    (1, 'DEV-001'),
+    (1, 'PUESTO01')
+ON CONFLICT (numero_evaluacion, codigo_puesto) DO NOTHING;
+
 INSERT INTO cuestionario
     (clave, fecha_creacion, fecha_inicio, fecha_ultimo_ingreso,
      fecha_finalizacion, cantidad_accesos, puntaje_final,
-     nro_candidato, codigo_puesto, estado_id)
-VALUES
-    ('CUEST-DEMO-001', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP,
-     CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, 1, 5.00,
-     1001, 'DEV-001', 3),
-    ('ACTIVO99', CURRENT_TIMESTAMP, NULL, NULL, NULL, 0, NULL,
-     3, 'PUESTO01', 1),
-    ('FINALI88', CURRENT_TIMESTAMP - INTERVAL '10 days', NULL, NULL, NULL,
-     2, NULL, 4, 'PUESTO01', 3)
+     nro_candidato, id_evaluacion, estado_id)
+SELECT
+    demo.clave,
+    demo.fecha_creacion,
+    demo.fecha_inicio,
+    demo.fecha_ultimo_ingreso,
+    demo.fecha_finalizacion,
+    demo.cantidad_accesos,
+    demo.puntaje_final,
+    demo.nro_candidato,
+    evaluacion.id,
+    demo.estado_id
+FROM (
+    VALUES
+        ('CUEST-DEMO-001', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP,
+         CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, 1, 5.00, 1001, 'DEV-001', 1, 3),
+        ('ACTIVO99', CURRENT_TIMESTAMP, NULL, NULL, NULL, 0, NULL, 3, 'PUESTO01', 1, 1),
+        ('FINALI88', CURRENT_TIMESTAMP - INTERVAL '10 days', NULL, NULL, NULL,2, NULL, 4, 'PUESTO01', 1, 3)
+) AS demo(
+    clave,
+    fecha_creacion,
+    fecha_inicio,
+    fecha_ultimo_ingreso,
+    fecha_finalizacion,
+    cantidad_accesos,
+    puntaje_final,
+    nro_candidato,
+    codigo_puesto,
+    numero_evaluacion,
+    estado_id
+)
+JOIN evaluacion
+  ON evaluacion.codigo_puesto = demo.codigo_puesto
+ AND evaluacion.numero_evaluacion = demo.numero_evaluacion
+WHERE true
 ON CONFLICT DO NOTHING;
 
 INSERT INTO bloque_pregunta
@@ -261,6 +295,24 @@ INSERT INTO resultado_competencia
 VALUES
     ('CUEST-DEMO-001', 'DEV-001', 10, 5.00)
 ON CONFLICT DO NOTHING;
+
+INSERT INTO resultado_competencia
+    (clave_cuestionario, codigo_puesto, codigo_competencia, puntaje_obtenido)
+VALUES
+    ('FINALI88', 'PUESTO01', 1, 60.00),
+    ('FINALI88', 'PUESTO01', 2, 40.00)
+ON CONFLICT (clave_cuestionario, codigo_puesto, codigo_competencia)
+DO UPDATE SET puntaje_obtenido = EXCLUDED.puntaje_obtenido;
+
+UPDATE cuestionario
+SET puntaje_final = (
+    SELECT AVG(puntaje_obtenido)
+    FROM resultado_competencia
+    WHERE clave_cuestionario = 'FINALI88'
+      AND codigo_puesto = 'PUESTO01'
+      AND codigo_competencia IN (1, 2)
+)
+WHERE clave = 'FINALI88';
 
 -- Sincronizar secuencias antes del bloque CU026 para que el siguiente ID generado
 -- no colisione con registros ya insertados.
@@ -341,6 +393,10 @@ ON CONFLICT (codigo_puesto) DO UPDATE SET
     descripcion = EXCLUDED.descripcion,
     empresa = EXCLUDED.empresa,
     eliminado = false;
+
+INSERT INTO evaluacion (numero_evaluacion, codigo_puesto)
+VALUES (1, 'TEST-CU026')
+ON CONFLICT (numero_evaluacion, codigo_puesto) DO NOTHING;
 
 INSERT INTO competencia (codigo, nombre, descripcion, eliminado)
 VALUES (
@@ -547,17 +603,19 @@ INSERT INTO cuestionario (
     fecha_creacion,
     cantidad_accesos,
     nro_candidato,
-    codigo_puesto,
+    id_evaluacion,
     estado_id
 )
-VALUES (
+SELECT
     'T0260001',
     CURRENT_TIMESTAMP,
     0,
     99002601,
-    'TEST-CU026',
+    evaluacion.id,
     1
-)
+FROM evaluacion
+WHERE evaluacion.codigo_puesto = 'TEST-CU026'
+  AND evaluacion.numero_evaluacion = 1
 ON CONFLICT (clave) DO UPDATE SET
     fecha_creacion = EXCLUDED.fecha_creacion,
     fecha_inicio = NULL,
@@ -566,7 +624,7 @@ ON CONFLICT (clave) DO UPDATE SET
     cantidad_accesos = 0,
     puntaje_final = NULL,
     nro_candidato = EXCLUDED.nro_candidato,
-    codigo_puesto = EXCLUDED.codigo_puesto,
+    id_evaluacion = EXCLUDED.id_evaluacion,
     estado_id = EXCLUDED.estado_id;
 
 -- ============================================================================
@@ -596,10 +654,13 @@ SELECT
     c.nro_candidato,
     ca.nombre,
     ca.apellido,
-    c.codigo_puesto,
+    e.numero_evaluacion,
+    p.codigo_puesto,
     ec.nombre AS estado
 FROM cuestionario c
 JOIN candidato ca ON ca.nro_candidato = c.nro_candidato
+JOIN evaluacion e ON e.id = c.id_evaluacion
+JOIN puesto p ON p.codigo_puesto = e.codigo_puesto
 JOIN estado_cuestionario ec
   ON ec.id_estado_cuestionario = c.estado_id
 WHERE c.clave = 'T0260001';
