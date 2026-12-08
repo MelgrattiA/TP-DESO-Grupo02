@@ -57,6 +57,32 @@ class CandidatoAuthServiceTest {
     }
 
     @Test
+    void autenticaCandidatoConTipoDocumentoLE() {
+        Candidato candidato = Candidato.builder()
+                .nroCandidato(99002602)
+                .tipoDocumento("LE")
+                .nroDocumento(12345678)
+                .eliminado(false)
+                .build();
+        Cuestionario cuestionario = Cuestionario.builder()
+                .clave("ABCDEFGH")
+                .candidato(candidato)
+                .build();
+        when(candidatoDAO.findBytipoDocumentoAndNroDocumentoAndEliminadoFalse(
+                "LE", 12345678)).thenReturn(candidato);
+        when(cuestionarioDAO.buscarActivoOEnProceso(99002602))
+                .thenReturn(Optional.of(cuestionario));
+
+        Optional<CandidatoPrincipal> principal =
+                candidatoAuthService.autenticar("LE", 12345678, "ABCDEFGH");
+
+        assertThat(principal).contains(
+                new CandidatoPrincipal(99002602, "ABCDEFGH"));
+        verify(candidatoDAO).findBytipoDocumentoAndNroDocumentoAndEliminadoFalse(
+                "LE", 12345678);
+    }
+
+    @Test
     void rechazaCandidatoInexistente() {
         when(candidatoDAO.findBytipoDocumentoAndNroDocumentoAndEliminadoFalse(
                 "DNI", 12345678)).thenReturn(null);

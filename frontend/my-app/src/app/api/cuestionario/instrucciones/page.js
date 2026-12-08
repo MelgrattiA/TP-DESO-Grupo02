@@ -1,9 +1,11 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { Suspense, useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
+import { backendFetch } from "../../../../lib/backendApi";
+import SessionGuard from "../../../../components/SessionGuard";
 
-const API_BASE = "http://localhost:8080/api/cuestionarios";
+const API_BASE = "/cuestionarios";
 
 const ESTADOS_PANTALLA = {
   NORMAL: "normal",
@@ -36,6 +38,22 @@ function AvatarPlaceholder() {
         <path d="M4 20c0-4 3.6-7 8-7s8 3 8 7" />
       </svg>
     </div>
+  );
+}
+
+export default function InstruccionesPage() {
+  return (
+    <Suspense
+      fallback={
+        <main className="flex min-h-screen items-center justify-center">
+          Cargando instrucciones...
+        </main>
+      }
+    >
+      <SessionGuard rolRequerido="CANDIDATO">
+        <InstruccionesCuestionarioPage />
+      </SessionGuard>
+    </Suspense>
   );
 }
 
@@ -85,7 +103,7 @@ function TablaParametros({ configuracion }) {
   );
 }
 
-export default function InstruccionesCuestionarioPage() {
+function InstruccionesCuestionarioPage() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const [estadoPantalla, setEstadoPantalla] = useState(ESTADOS_PANTALLA.NORMAL);
@@ -119,14 +137,10 @@ export default function InstruccionesCuestionarioPage() {
 
     try {
       setIniciando(true);
-      const response = await fetch(
+      await backendFetch(
         `${API_BASE}/${encodeURIComponent(clave)}/iniciar`,
         { method: "POST" }
       );
-      const payload = await response.json();
-      if (!response.ok) {
-        throw new Error(payload?.detail || "No se pudo iniciar el cuestionario.");
-      }
 
       router.push(
         `/api/cuestionario/responder?clave=${encodeURIComponent(clave)}`
@@ -135,6 +149,15 @@ export default function InstruccionesCuestionarioPage() {
       setMensajeEstado(error.message || "No se pudo iniciar el cuestionario.");
     } finally {
       setIniciando(false);
+    }
+  };
+
+  const cancelarYSalir = async () => {
+    try {
+      await backendFetch("/auth/logout", { method: "POST" });
+      router.replace("/");
+    } catch (error) {
+      setMensajeEstado(error?.message || "No se pudo cerrar la sesión.");
     }
   };
 
@@ -154,21 +177,9 @@ export default function InstruccionesCuestionarioPage() {
 
       try {
         setCargandoEstado(true);
-        const response = await fetch(
+        const payload = await backendFetch(
           `${API_BASE}/${encodeURIComponent(clave)}/instrucciones`
         );
-
-        let payload = null;
-        try {
-          payload = await response.json();
-        } catch {
-          payload = null;
-        }
-
-        if (!response.ok) {
-          const detalle = payload?.detail || "No se pudo validar el estado del cuestionario.";
-          throw new Error(detalle);
-        }
 
         const estadoBackend = (payload?.estadoPantalla || "").trim();
         if (!estadoBackend) {
@@ -244,7 +255,7 @@ export default function InstruccionesCuestionarioPage() {
             </button>
             <button
               type="button"
-              onClick={() => router.push("/")}
+              onClick={cancelarYSalir}
               className="cursor-pointer rounded bg-black px-5 py-2 text-2xl font-medium leading-none text-white transition hover:bg-gray-800 md:text-3xl"
             >
               Cancelar

@@ -125,6 +125,28 @@ class AuthControllerTest {
     }
 
     @Test
+    void loginCandidatoAceptaTipoDocumentoLE() throws Exception {
+        when(candidatoAuthService.autenticar(
+                "LE", 12345678, "ABCDEFGH"))
+                .thenReturn(Optional.of(
+                        new CandidatoPrincipal(99002602, "ABCDEFGH")));
+
+        mockMvc.perform(post("/api/auth/login/candidato")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "tipoDocumento":"LE",
+                                  "nroDocumento":12345678,
+                                  "clave":"ABCDEFGH"
+                                }
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.rol").value("CANDIDATO"))
+                .andExpect(jsonPath("$.usuario").value(99002602))
+                .andExpect(jsonPath("$.clave").doesNotExist());
+    }
+
+    @Test
     void loginCandidatoInvalidoDevuelve401ProblemDetail() throws Exception {
         when(candidatoAuthService.autenticar(
                 "DNI", 99002601, "INCORRECTA"))

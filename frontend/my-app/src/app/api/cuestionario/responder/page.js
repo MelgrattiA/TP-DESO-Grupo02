@@ -1,9 +1,11 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { Suspense, useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
+import { backendFetch } from "../../../../lib/backendApi";
+import SessionGuard from "../../../../components/SessionGuard";
 
-const API_BASE = "http://localhost:8080/api/cuestionarios";
+const API_BASE = "/cuestionarios";
 
 function paginasVisibles(actual, total) {
   if (total <= 5) {
@@ -18,7 +20,7 @@ function paginasVisibles(actual, total) {
   return [1, "...", actual - 1, actual, actual + 1, "...", total - 1, total];
 }
 
-export default function ResponderCuestionarioPage() {
+function ResponderCuestionarioPage() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const clave = useMemo(
@@ -33,6 +35,15 @@ export default function ResponderCuestionarioPage() {
   const [guardando, setGuardando] = useState(false);
   const [completo, setCompleto] = useState(false);
 
+  const cerrarSesionYVolver = async () => {
+    try {
+      await backendFetch("/auth/logout", { method: "POST" });
+      router.replace("/");
+    } catch (error) {
+      setMensaje(error?.message || "No se pudo cerrar la sesión.");
+    }
+  };
+
   useEffect(() => {
     let cancelado = false;
 
@@ -44,13 +55,9 @@ export default function ResponderCuestionarioPage() {
       }
 
       try {
-        const response = await fetch(
+        const payload = await backendFetch(
           `${API_BASE}/${encodeURIComponent(clave)}/bloque-pendiente`
         );
-        const payload = await response.json();
-        if (!response.ok) {
-          throw new Error(payload?.detail || "No se pudo cargar el bloque.");
-        }
         if (!cancelado) {
           setBloque(payload);
         }
@@ -94,18 +101,13 @@ export default function ResponderCuestionarioPage() {
 
     try {
       setGuardando(true);
-      const response = await fetch(
+      const payload = await backendFetch(
         `${API_BASE}/${encodeURIComponent(clave)}/bloques/${bloque.idBloquePregunta}/respuestas`,
         {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ respuestas }),
         }
       );
-      const payload = await response.json();
-      if (!response.ok) {
-        throw new Error(payload?.detail || "No se pudieron guardar las respuestas.");
-      }
       if (!payload.guardado) {
         const idsFaltantes = new Set(payload.preguntasFaltantes || []);
         setPreguntasFaltantes(
@@ -275,7 +277,7 @@ export default function ResponderCuestionarioPage() {
               <footer className="flex items-center justify-between pt-2">
                 <button
                   type="button"
-                  onClick={() => router.push("/")}
+                  onClick={cerrarSesionYVolver}
                   className="rounded bg-black px-8 py-2 text-xl font-semibold text-white hover:bg-gray-800"
                 >
                   Salir
@@ -314,7 +316,7 @@ export default function ResponderCuestionarioPage() {
             </p>
             <button
               type="button"
-              onClick={() => router.push("/")}
+              onClick={cerrarSesionYVolver}
               className="mt-5 rounded bg-black px-6 py-2 text-white hover:bg-gray-800"
             >
               Aceptar
@@ -323,5 +325,21 @@ export default function ResponderCuestionarioPage() {
         </div>
       )}
     </main>
+  );
+}
+
+export default function ResponderPage() {
+  return (
+    <Suspense
+      fallback={
+        <main className="flex min-h-screen items-center justify-center">
+          Cargando cuestionario...
+        </main>
+      }
+    >
+      <SessionGuard rolRequerido="CANDIDATO">
+        <ResponderCuestionarioPage />
+      </SessionGuard>
+    </Suspense>
   );
 }
