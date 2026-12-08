@@ -19,6 +19,13 @@ PostgreSQL queda disponible en `localhost:5433` (el puerto interno de PostgreSQL
 
 El servicio LDAP también se inicia con Compose y escucha en `localhost:1389`. Usa el dominio `dc=capitalhumano,dc=com,dc=ar` y carga los usuarios de desarrollo desde `ldap/consultores.ldif`. La cuenta de prueba es `JPEREZ` con contraseña `Clave123`; es solo para desarrollo.
 
+### Credenciales para pruebas manuales
+
+- **Consultor (LDAP):** usuario `JPEREZ`, contraseña `Clave123`.
+- **Candidato (fixture CU-026):** tipo de documento `DNI`, número `99002601`, clave del cuestionario `T0260001`.
+
+El candidato no inicia sesión con una contraseña propia: debe ingresar el tipo y número de documento junto con la clave del cuestionario. Para que funcione, iniciá PostgreSQL y cargá los datos de ejemplo que incluyen el fixture CU-026.
+
 Los mismos comandos están disponibles en PowerShell:
 
 ```powershell
