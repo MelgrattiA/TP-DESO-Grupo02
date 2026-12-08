@@ -15,7 +15,7 @@ import com.CapitalHumano.trabajointegrador.service.GestorPuesto;
 import lombok.RequiredArgsConstructor;
 
 @RestController 
-@RequestMapping("/api/puesto")
+@RequestMapping("/api/puestos")
 @CrossOrigin(origins = "http://localhost:3000")
 @RequiredArgsConstructor
 public class PuestoController {
