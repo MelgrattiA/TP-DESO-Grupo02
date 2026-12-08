@@ -1,5 +1,7 @@
 package com.CapitalHumano.trabajointegrador.service;
 
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
 import java.util.Locale;
 import java.util.Optional;
 
@@ -50,8 +52,6 @@ public class CandidatoAuthService {
 
         String tipoNormalizado = tipoDocumento.trim()
                 .toUpperCase(Locale.ROOT);
-        String claveNormalizada = clave.trim();
-
         Candidato candidato = candidatoDAO
                 .findBytipoDocumentoAndNroDocumentoAndEliminadoFalse(
                         tipoNormalizado,
@@ -64,7 +64,7 @@ public class CandidatoAuthService {
                 cuestionarioDAO.buscarActivoOEnProceso(
                         candidato.getNroCandidato());
         if (cuestionario.isEmpty()
-                || !claveNormalizada.equals(cuestionario.get().getClave())) {
+                || !clavesIguales(clave, cuestionario.get().getClave())) {
             return Optional.empty();
         }
 
@@ -72,5 +72,24 @@ public class CandidatoAuthService {
         return Optional.of(new CandidatoPrincipal(
                 candidato.getNroCandidato(),
                 cuestionarioValido.getClave()));
+    }
+
+    /**
+     * Compara claves alfanuméricas sin diferencias entre mayúsculas y minúsculas.
+     *
+     * La comparación usa isEqual para evitar una comparación cortocircuitada
+     * que pudiera revelar por tiempos qué prefijo de la clave coincidió.
+     *
+     * @param ingresada clave enviada por el candidato
+     * @param almacenada clave real del cuestionario
+     * @return true solamente cuando ambas cadenas son idénticas
+     */
+    private boolean clavesIguales(String ingresada, String almacenada) {
+        if (almacenada == null) {
+            return false;
+        }
+        return MessageDigest.isEqual(
+                ingresada.getBytes(StandardCharsets.UTF_8),
+                almacenada.getBytes(StandardCharsets.UTF_8));
     }
 }

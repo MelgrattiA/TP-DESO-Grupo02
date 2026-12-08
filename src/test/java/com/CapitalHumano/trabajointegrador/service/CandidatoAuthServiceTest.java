@@ -50,7 +50,7 @@ class CandidatoAuthServiceTest {
                 .thenReturn(Optional.of(cuestionario));
 
         Optional<CandidatoPrincipal> principal = candidatoAuthService
-                .autenticar(" dni ", 99002601, " T0260001 ");
+                .autenticar(" dni ", 99002601, "T0260001");
 
         assertThat(principal).contains(
                 new CandidatoPrincipal(99002601, "T0260001"));
@@ -115,11 +115,79 @@ class CandidatoAuthServiceTest {
     }
 
     @Test
+    void rechazaCandidatoEliminadoPorqueElDaoFiltraEliminadoFalse() {
+        when(candidatoDAO.findBytipoDocumentoAndNroDocumentoAndEliminadoFalse(
+                "DNI", 99002601)).thenReturn(null);
+
+        Optional<CandidatoPrincipal> principal = candidatoAuthService
+                .autenticar("DNI", 99002601, "T0260001");
+
+        assertThat(principal).isEmpty();
+        verify(candidatoDAO).findBytipoDocumentoAndNroDocumentoAndEliminadoFalse(
+                "DNI", 99002601);
+        verifyNoInteractions(cuestionarioDAO);
+    }
+
+    @Test
+    void rechazaCuestionarioCompletoIncompletoOSinContestar() {
+        Candidato candidato = Candidato.builder()
+                .nroCandidato(99002601)
+                .tipoDocumento("DNI")
+                .nroDocumento(99002601)
+                .eliminado(false)
+                .build();
+
+        when(candidatoDAO.findBytipoDocumentoAndNroDocumentoAndEliminadoFalse(
+                "DNI", 99002601)).thenReturn(candidato);
+        when(cuestionarioDAO.buscarActivoOEnProceso(99002601))
+                .thenReturn(Optional.empty());
+
+        Optional<CandidatoPrincipal> principal = candidatoAuthService
+                .autenticar("DNI", 99002601, "T0260001");
+
+        assertThat(principal).isEmpty();
+    }
+
+    @Test
+    void rechazaClaveConDiferenciaDeMayusculas() {
+        Candidato candidato = Candidato.builder()
+                .nroCandidato(99002601)
+                .tipoDocumento("DNI")
+                .nroDocumento(99002601)
+                .eliminado(false)
+                .build();
+        Cuestionario cuestionario = Cuestionario.builder()
+                .clave("T0260001")
+                .candidato(candidato)
+                .build();
+
+        when(candidatoDAO.findBytipoDocumentoAndNroDocumentoAndEliminadoFalse(
+                "DNI", 99002601)).thenReturn(candidato);
+        when(cuestionarioDAO.buscarActivoOEnProceso(99002601))
+                .thenReturn(Optional.of(cuestionario));
+
+        Optional<CandidatoPrincipal> principal = candidatoAuthService
+                .autenticar("DNI", 99002601, "t0260001");
+
+        assertThat(principal).isEmpty();
+    }
+
+    @Test
     void rechazaDatosVaciosSinConsultarRepositorios() {
         Optional<CandidatoPrincipal> principal = candidatoAuthService
                 .autenticar(" ", null, "");
 
         assertThat(principal).isEmpty();
         verifyNoInteractions(candidatoDAO, cuestionarioDAO);
+    }
+
+    @Test
+    void toStringDelPrincipalNoIncluyeLaClave() {
+        CandidatoPrincipal principal =
+                new CandidatoPrincipal(99002601, "T0260001");
+
+        assertThat(principal.toString())
+                .isEqualTo("CandidatoPrincipal{idCandidato=99002601}");
+        assertThat(principal.toString()).doesNotContain("T0260001");
     }
 }

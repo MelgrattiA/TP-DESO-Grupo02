@@ -12,4 +12,14 @@ import java.io.Serializable;
 public record CandidatoPrincipal(
         Integer idCandidato,
         String idCuestionario) implements Serializable {
+
+    /**
+     * Evita mostrar la clave del cuestionario en logs o excepciones.
+     *
+     * @return representación segura con únicamente el identificador del candidato
+     */
+    @Override
+    public String toString() {
+        return "CandidatoPrincipal{idCandidato=" + idCandidato + "}";
+    }
 }
