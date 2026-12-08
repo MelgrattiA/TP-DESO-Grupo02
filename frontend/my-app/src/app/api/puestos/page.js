@@ -2,10 +2,12 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { backendFetch } from "../../../lib/backendApi";
+import SessionGuard from "../../../components/SessionGuard";
 
-const API_URL = "http://localhost:8080/api/puestos";
+const API_URL = "/puestos";
 
-export default function GestionarPuestosPage() {
+function GestionarPuestosPageContent() {
   const router = useRouter();
 
   const [nombre, setNombre] = useState("");
@@ -44,24 +46,16 @@ export default function GestionarPuestosPage() {
         params.append("empresa", empresa.trim());
       }
 
-      const response = await fetch(`${API_URL}?${params.toString()}`);
-
-      if (!response.ok) {
-        if (response.status >= 500) {
-          setMensajeError("Error interno del servidor al buscar los puestos.");
-        } else {
-          const errorTexto = await response.text();
-          setMensajeError(errorTexto || "Ocurrió un error al buscar los puestos.");
-        }
-        setBusquedaRealizada(false);
-        return;
-      }
-
-      const data = await response.json();
+      const data = await backendFetch(
+        `${API_URL}?${params.toString()}`
+      );
       setPuestos(data);
       setBusquedaRealizada(true);
-    } catch {
-      setMensajeError("No se pudo conectar con el servidor backend.");
+    } catch (error) {
+      setMensajeError(
+        error?.message ||
+        "No se pudo conectar con el servidor backend."
+      );
       setBusquedaRealizada(false);
     } finally {
       setCargando(false);
@@ -74,7 +68,7 @@ export default function GestionarPuestosPage() {
 
   const handleSeleccionar = (item) => {
     sessionStorage.setItem("puestoSeleccionado", JSON.stringify(item));
-    router.push("/");
+    router.push("/menu");
   };
 
   const handleModificar = (item) => {
@@ -96,7 +90,7 @@ export default function GestionarPuestosPage() {
   };
 
   const handleSalir = () => {
-    router.push("/");
+    router.push("/menu");
   };
 
   return (
@@ -273,5 +267,13 @@ export default function GestionarPuestosPage() {
         </button>
       </footer>
     </div>
+  );
+}
+
+export default function GestionarPuestosPage() {
+  return (
+    <SessionGuard rolRequerido="CONSULTOR">
+      <GestionarPuestosPageContent />
+    </SessionGuard>
   );
 }

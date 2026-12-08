@@ -2,10 +2,12 @@
 
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
+import { backendFetch } from "../../../lib/backendApi";
+import SessionGuard from "../../../components/SessionGuard";
 
-const API_URL = "http://localhost:8080/api/preguntas";
+const API_URL = "/preguntas";
 
-export default function GestorPreguntasPage() {
+function GestorPreguntasPageContent() {
     const router = useRouter();
 
     const [competenciasDisponibles, setCompetenciasDisponibles] = useState([]);
@@ -21,11 +23,8 @@ export default function GestorPreguntasPage() {
     useEffect(() => {
         const cargarCompetencias = async () => {
             try {
-                const response = await fetch(`${API_URL}/competencias`);
-                if (response.ok) {
-                    const data = await response.json();
-                    setCompetenciasDisponibles(data);
-                }
+                const data = await backendFetch(`${API_URL}/competencias`);
+                setCompetenciasDisponibles(data);
             } catch {
                 setCompetenciasDisponibles([]);
             }
@@ -59,23 +58,17 @@ export default function GestorPreguntasPage() {
                     params.append("pregunta", nombrePregunta.trim());
                 }
 
-                const response = await fetch(`${API_URL}?${params.toString()}`);
-
-                if (!response.ok) {
-                    if (response.status >= 500) {
-                        setMensajeError("Error interno del servidor al buscar las preguntas.");
-                    } else {
-                        const errorTexto = await response.text();
-                        setMensajeError(errorTexto || "Ocurrió un error al buscar las preguntas.");
-                    }
-                    setBusquedaRealizada(false);
-                } else {
-                    const data = await response.json();
-                    setPreguntas(data);
-                    setBusquedaRealizada(true);
-                }
-            } catch {
-                setMensajeError("No se pudo conectar con el servidor backend.");
+                const data = await backendFetch(
+                    `${API_URL}?${params.toString()}`
+                );
+                setPreguntas(data);
+                setBusquedaRealizada(true);
+            } catch (error) {
+                setMensajeError(
+                    error?.message ||
+                    "No se pudo conectar con el servidor backend."
+                );
+                setBusquedaRealizada(false);
             } finally {
                 setCargando(false);
             }
@@ -88,7 +81,7 @@ export default function GestorPreguntasPage() {
 
     const handleSeleccionar = (item) => {
         sessionStorage.setItem("preguntaSeleccionada", JSON.stringify(item));
-        router.push("/");
+        router.push("/menu");
     };
 
     const handleModificar = (item) => {
@@ -110,7 +103,7 @@ export default function GestorPreguntasPage() {
     };
 
     const handleSalir = () => {
-        router.push("/");
+        router.push("/menu");
     };
 
     return (
@@ -273,5 +266,13 @@ export default function GestorPreguntasPage() {
                 </button>
             </footer>
         </div>
+    );
+}
+
+export default function GestorPreguntasPage() {
+    return (
+        <SessionGuard rolRequerido="CONSULTOR">
+            <GestorPreguntasPageContent />
+        </SessionGuard>
     );
 }

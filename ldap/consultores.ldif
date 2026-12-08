@@ -1,0 +1,10 @@
+dn: ou=consultores,dc=capitalhumano,dc=com,dc=ar
+objectClass: organizationalUnit
+ou: consultores
+
+dn: uid=JPEREZ,ou=consultores,dc=capitalhumano,dc=com,dc=ar
+objectClass: inetOrgPerson
+uid: JPEREZ
+cn: Juan Perez
+sn: Perez
+userPassword: Clave123
