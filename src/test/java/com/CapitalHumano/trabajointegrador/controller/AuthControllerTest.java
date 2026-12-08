@@ -210,8 +210,23 @@ class AuthControllerTest {
     }
 
     @Test
-    void logoutSinSesionRespondeOkYBorraCookie() throws Exception {
+    void logoutSinSesionDevuelve401ProblemDetail() throws Exception {
         mockMvc.perform(post("/api/auth/logout"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(content().contentTypeCompatibleWith(
+                        MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.detail").value("Debe iniciar sesión"));
+    }
+
+    @Test
+    void logoutAutenticadoRespondeOkYBorraCookie() throws Exception {
+        Authentication auth = UsernamePasswordAuthenticationToken.authenticated(
+                "JPEREZ",
+                "",
+                List.of(new SimpleGrantedAuthority("ROLE_CONSULTOR")));
+
+        mockMvc.perform(post("/api/auth/logout")
+                        .with(authentication(auth)))
                 .andExpect(status().isOk())
                 .andExpect(cookie().exists("JSESSIONID"))
                 .andExpect(cookie().maxAge("JSESSIONID", 0))

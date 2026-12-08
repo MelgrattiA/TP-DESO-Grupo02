@@ -1,11 +1,11 @@
 "use client";
 
-import { Suspense, useEffect, useMemo, useState } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import { backendFetch } from "../../../../lib/backendApi";
 import SessionGuard from "../../../../components/SessionGuard";
 
-const API_BASE = "/cuestionarios";
+const API_BASE = "/cuestionarios/actual";
 
 function paginasVisibles(actual, total) {
   if (total <= 5) {
@@ -22,11 +22,6 @@ function paginasVisibles(actual, total) {
 
 function ResponderCuestionarioPage() {
   const router = useRouter();
-  const searchParams = useSearchParams();
-  const clave = useMemo(
-    () => (searchParams.get("clave") || "").trim(),
-    [searchParams]
-  );
   const [bloque, setBloque] = useState(null);
   const [selecciones, setSelecciones] = useState({});
   const [preguntasFaltantes, setPreguntasFaltantes] = useState([]);
@@ -48,15 +43,9 @@ function ResponderCuestionarioPage() {
     let cancelado = false;
 
     const cargarBloque = async () => {
-      if (!clave) {
-        setMensaje("Falta la clave del cuestionario.");
-        setCargando(false);
-        return;
-      }
-
       try {
         const payload = await backendFetch(
-          `${API_BASE}/${encodeURIComponent(clave)}/bloque-pendiente`
+          `${API_BASE}/bloque-pendiente`
         );
         if (!cancelado) {
           setBloque(payload);
@@ -76,7 +65,7 @@ function ResponderCuestionarioPage() {
     return () => {
       cancelado = true;
     };
-  }, [clave]);
+  }, []);
 
   const responder = async (event) => {
     event.preventDefault();
@@ -102,7 +91,7 @@ function ResponderCuestionarioPage() {
     try {
       setGuardando(true);
       const payload = await backendFetch(
-        `${API_BASE}/${encodeURIComponent(clave)}/bloques/${bloque.idBloquePregunta}/respuestas`,
+        `${API_BASE}/bloques/${bloque.idBloquePregunta}/respuestas`,
         {
           method: "POST",
           body: JSON.stringify({ respuestas }),
@@ -330,16 +319,8 @@ function ResponderCuestionarioPage() {
 
 export default function ResponderPage() {
   return (
-    <Suspense
-      fallback={
-        <main className="flex min-h-screen items-center justify-center">
-          Cargando cuestionario...
-        </main>
-      }
-    >
-      <SessionGuard rolRequerido="CANDIDATO">
-        <ResponderCuestionarioPage />
-      </SessionGuard>
-    </Suspense>
+    <SessionGuard rolRequerido="CANDIDATO">
+      <ResponderCuestionarioPage />
+    </SessionGuard>
   );
 }

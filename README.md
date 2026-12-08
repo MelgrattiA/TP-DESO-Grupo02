@@ -75,4 +75,5 @@ npm.cmd run dev
 - Evaluaciones: http://localhost:3000/api/evaluar
 - Preguntas: http://localhost:3000/api/preguntas
 - Orden de mérito: http://localhost:3000/api/orden-merito
-- Completar cuestionario: http://localhost:3000/api/cuestionario/instrucciones?clave=T0260001
+- Acceso al sistema: http://localhost:3000/
+- Completar cuestionario: ingresá como candidato desde la pantalla de acceso. Para el fixture, usá DNI `99002601` y la clave de prueba `T0260001`; las instrucciones y respuestas se cargan desde la sesión, sin incluir la clave en la URL.

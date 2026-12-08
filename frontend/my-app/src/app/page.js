@@ -138,11 +138,8 @@ export default function AccesoPage() {
       });
       setMensajeError("");
       limpiarFormulario();
-      // TODO PASO CU-026: reemplazar este query por el principal del candidato
-      // obtenido desde la sesión y quitar la clave de la URL.
-      router.push(
-        `/api/cuestionario/instrucciones?clave=${encodeURIComponent(clave)}`,
-      );
+      // La clave solo se envía al autenticar; el cuestionario se obtiene de la sesión.
+      router.push("/api/cuestionario/instrucciones");
     } catch (error) {
       manejarErrorLogin(error);
     }
