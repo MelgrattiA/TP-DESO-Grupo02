@@ -14,6 +14,7 @@ public interface CompetenciaDAO extends JpaRepository<Competencia, Integer> {
 
     List<Competencia> findByEliminadoFalseOrderByCodigoAsc();
 
+    // CU12 - Gestion de Competencias - Buscar competencias
     @Query("""
 
             SELECT c FROM Competencia c
@@ -27,4 +28,13 @@ public interface CompetenciaDAO extends JpaRepository<Competencia, Integer> {
             @Param("codigo") Integer codigo,
             @Param("nombre") String nombre);
 
+    // CU13 - Validar que no exista una competencia activa con el mismo nombre
+    @Query("""
+            SELECT COUNT(c) > 0
+            FROM Competencia c
+            WHERE c.eliminado = false
+              AND upper(function('btrim', c.nombre)) = :nombreNormalizado
+            """)
+    boolean existeActivaPorNombreNormalizado(
+            @Param("nombreNormalizado") String nombreNormalizado);
 }
