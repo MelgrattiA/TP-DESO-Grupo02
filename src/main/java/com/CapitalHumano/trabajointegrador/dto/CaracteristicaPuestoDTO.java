@@ -8,6 +8,6 @@ import lombok.Getter;
 @Getter
 @AllArgsConstructor
 public class CaracteristicaPuestoDTO {
-    private String codigo;
+    private Integer codigo;
     private BigDecimal ponderacion;
 }
