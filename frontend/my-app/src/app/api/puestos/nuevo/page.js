@@ -2,8 +2,9 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
+import { backendFetch } from "../../../../lib/backendApi";
 
-const API_BASE = "http://localhost:8080/api/puestos";
+const API_BASE = "/puestos";
 
 export default function AltaPuestoPage() {
   const router = useRouter();
@@ -28,11 +29,7 @@ export default function AltaPuestoPage() {
   useEffect(() => {
     const cargarCompetencias = async () => {
       try {
-        const res = await fetch(`${API_BASE}/competencias`);
-        if (!res.ok) {
-          throw new Error("No se pudieron cargar las competencias activas.");
-        }
-        const data = await res.json();
+        const data = await backendFetch(`${API_BASE}/competencias`);
         setCompetenciasDisponibles(data);
       } catch (err) {
         setErrorMensaje(err.message || "Error al conectar con el servidor.");
@@ -111,31 +108,23 @@ export default function AltaPuestoPage() {
     };
 
     try {
-      const res = await fetch(`${API_BASE}/nuevo`, {
+      const respuesta = await backendFetch(`${API_BASE}/nuevo`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),
       });
 
-      const textoRespuesta = await res.text();
-
-      if (!res.ok) {
-        setErrorMensaje(
-          textoRespuesta || "Ocurrió un error al validar los datos del puesto."
-        );
-        return;
-      }
-
-      setMensajeExito(textoRespuesta);
-    } catch {
-      setErrorMensaje("No se pudo establecer conexión con el servidor.");
+      setMensajeExito(respuesta);
+    } catch (error) {
+      setErrorMensaje(
+        error?.message || "No se pudo establecer conexión con el servidor."
+      );
     } finally {
       setCargando(false);
     }
   };
 
   const handleCancelar = () => {
-    router.push("/puestos");
+    router.push("/api/puestos");
   };
 
   return (
@@ -339,7 +328,7 @@ export default function AltaPuestoPage() {
             <div className="flex justify-center gap-6">
               <button
                 type="button"
-                onClick={() => router.push("/puestos")}
+                onClick={() => router.push("/api/puestos")}
                 className="bg-black text-white font-semibold text-sm px-14 py-3 rounded hover:bg-gray-800 transition"
               >
                 No
