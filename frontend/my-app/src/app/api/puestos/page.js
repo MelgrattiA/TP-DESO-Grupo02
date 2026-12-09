@@ -63,7 +63,7 @@ function GestionarPuestosPageContent() {
   };
 
   const handleNuevo = () => {
-    router.push("/puestos/nuevo");
+    router.push("/api/puestos/nuevo");
   };
 
   const handleSeleccionar = (item) => {
