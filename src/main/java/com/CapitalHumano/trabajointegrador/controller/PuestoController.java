@@ -68,7 +68,7 @@ public class PuestoController {
                 dto.getEmpresa(),
                 dto.getCaracteristicas()
             );
-            return ResponseEntity.status(HttpStatus.CREATED).body("El puesto " + dto.getNombre() + " se ha creado correctamente");
+            return ResponseEntity.status(HttpStatus.CREATED).body("El puesto " + dto.getNombre().trim() + " se ha creado correctamente");
         } catch (IllegalArgumentException e){
             return ResponseEntity.badRequest().body(e.getMessage());
         }
