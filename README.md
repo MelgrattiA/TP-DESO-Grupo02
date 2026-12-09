@@ -73,6 +73,7 @@ npm.cmd run dev
 ## Direcciones de la aplicación
 
 - Evaluaciones: http://localhost:3000/api/evaluar
+- Factores: http://localhost:3000/api/factores
 - Preguntas: http://localhost:3000/api/preguntas
 - Orden de mérito: http://localhost:3000/api/orden-merito
 - Completar cuestionario: http://localhost:3000/api/cuestionario/instrucciones?clave=T0260001
