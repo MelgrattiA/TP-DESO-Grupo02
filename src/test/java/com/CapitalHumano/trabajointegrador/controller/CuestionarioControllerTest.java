@@ -5,6 +5,7 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.authentication;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
@@ -45,9 +46,10 @@ class CuestionarioControllerTest {
     @Test
     void todasLasRutasSinSesionResponden401ProblemDetail() throws Exception {
         verificar401(get("/api/cuestionarios/actual/instrucciones"));
-        verificar401(post("/api/cuestionarios/actual/iniciar"));
+        verificar401(post("/api/cuestionarios/actual/iniciar").with(csrf()));
         verificar401(get("/api/cuestionarios/actual/bloque-pendiente"));
         verificar401(post("/api/cuestionarios/actual/bloques/42/respuestas")
+                .with(csrf())
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""
                         {"respuestas":[]}
@@ -64,10 +66,12 @@ class CuestionarioControllerTest {
         verificar403(get("/api/cuestionarios/actual/instrucciones")
                 .with(authentication(consultor)));
         verificar403(post("/api/cuestionarios/actual/iniciar")
+                .with(csrf())
                 .with(authentication(consultor)));
         verificar403(get("/api/cuestionarios/actual/bloque-pendiente")
                 .with(authentication(consultor)));
         verificar403(post("/api/cuestionarios/actual/bloques/42/respuestas")
+                .with(csrf())
                 .with(authentication(consultor))
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""
@@ -108,6 +112,7 @@ class CuestionarioControllerTest {
         Authentication autenticacion = autenticacionCandidato();
 
         mockMvc.perform(post("/api/cuestionarios/actual/iniciar")
+                        .with(csrf())
                         .with(authentication(autenticacion)))
                 .andExpect(status().isOk());
         mockMvc.perform(get("/api/cuestionarios/actual/bloque-pendiente")
@@ -115,6 +120,7 @@ class CuestionarioControllerTest {
                 .andExpect(status().isOk());
         mockMvc.perform(post(
                         "/api/cuestionarios/actual/bloques/42/respuestas")
+                        .with(csrf())
                         .with(authentication(autenticacion))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""

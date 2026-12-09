@@ -116,6 +116,7 @@ El frontend está en `localhost:3000` y el backend en `localhost:8080`. Next.js 
 - Acceso y selección de perfil: http://localhost:3000/
 - Menú del consultor: http://localhost:3000/menu
 - Puestos (consultor): http://localhost:3000/api/puestos
+- Factores: http://localhost:3000/api/factores
 - Preguntas (consultor): http://localhost:3000/api/preguntas
 - Evaluar candidatos (consultor): http://localhost:3000/api/evaluar
 - Orden de mérito (consultor): http://localhost:3000/api/orden-merito

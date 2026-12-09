@@ -7,6 +7,7 @@ import java.util.Comparator;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.TreeMap;
@@ -64,9 +65,9 @@ public class GestorPregunta {
     private final PonderacionItemDAO ponderacionItemDAO;
 
     public List<PreguntaDTO> buscarPreguntas( String competencia, String factor, String pregunta){
-        String compFiltro = (competencia == null || competencia.isBlank()) ? null : "%" + competencia.trim().toLowerCase() + "%";
-        String factorFiltro = (factor == null || factor.isBlank()) ? null : "%" + factor.trim().toLowerCase() + "%";
-        String nombreFiltro = (pregunta == null || pregunta.isBlank()) ? null : "%" + pregunta.trim().toLowerCase() + "%";
+        String compFiltro = (competencia == null || competencia.isBlank()) ? null : "%" + competencia.trim().toLowerCase(Locale.ROOT) + "%";
+        String factorFiltro = (factor == null || factor.isBlank()) ? null : "%" + factor.trim().toLowerCase(Locale.ROOT) + "%";
+        String nombreFiltro = (pregunta == null || pregunta.isBlank()) ? null : "%" + pregunta.trim().toLowerCase(Locale.ROOT) + "%";
 
         if (compFiltro == null && factorFiltro == null && nombreFiltro == null) {
             throw new IllegalArgumentException("Debe ingresar al menos un criterio de búsqueda.");
