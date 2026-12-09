@@ -3,6 +3,8 @@ package com.CapitalHumano.trabajointegrador.controller;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -16,7 +18,9 @@ import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
+import com.CapitalHumano.trabajointegrador.config.SecurityConfig;
 import com.CapitalHumano.trabajointegrador.dto.CandidatoRestauracionPreguntaDTO;
 import com.CapitalHumano.trabajointegrador.dto.CompetenciaCatalogoDTO;
 import com.CapitalHumano.trabajointegrador.dto.ConflictoPreguntaDTO;
@@ -34,7 +38,7 @@ import com.CapitalHumano.trabajointegrador.exception.RecursoCatalogoNoEncontrado
 import com.CapitalHumano.trabajointegrador.service.GestorPregunta;
 
 @WebMvcTest(PreguntaController.class)
-@Import(ApiExceptionHandler.class)
+@Import({SecurityConfig.class, ApiExceptionHandler.class})
 class PreguntaControllerTest {
 
     @Autowired
@@ -60,9 +64,9 @@ class PreguntaControllerTest {
                                 1,
                                 new BigDecimal("10.00")))));
 
-        mockMvc.perform(post("/api/preguntas")
+        mockMvc.perform(comoConsultor(post("/api/preguntas")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(requestValido()))
+                        .content(requestValido())))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.codigo").value(41))
                 .andExpect(jsonPath("$.nombre").value("PREGUNTA"))
@@ -73,7 +77,7 @@ class PreguntaControllerTest {
     @Test
     void requestInvalidoDevuelveErroresBeanValidationPorCampo()
             throws Exception {
-        mockMvc.perform(post("/api/preguntas")
+        mockMvc.perform(comoConsultor(post("/api/preguntas")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {
@@ -84,7 +88,7 @@ class PreguntaControllerTest {
                                   "idOpcionRespuesta": 12,
                                   "ponderaciones": []
                                 }
-                                """))
+                                """)))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.status").value(400))
                 .andExpect(jsonPath("$.errores.nombre").isArray())
@@ -122,9 +126,9 @@ class PreguntaControllerTest {
                                 "Requiere restauración",
                                 restauracion)));
 
-        mockMvc.perform(post("/api/preguntas")
+        mockMvc.perform(comoConsultor(post("/api/preguntas")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(requestValido()))
+                        .content(requestValido())))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.codigo")
                         .value("PREGUNTA_REQUIERE_RESTAURACION"))
@@ -147,7 +151,7 @@ class PreguntaControllerTest {
                         "OPCIÓN",
                         List.of()));
 
-        mockMvc.perform(post("/api/preguntas/22/restaurar"))
+        mockMvc.perform(comoConsultor(post("/api/preguntas/22/restaurar")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.codigo").value(22))
                 .andExpect(jsonPath("$.idOpcionRespuesta").value(12));
@@ -158,7 +162,7 @@ class PreguntaControllerTest {
         when(gestorPregunta.restaurarPregunta(999))
                 .thenThrow(new PreguntaNoEncontradaException(999));
 
-        mockMvc.perform(post("/api/preguntas/999/restaurar"))
+        mockMvc.perform(comoConsultor(post("/api/preguntas/999/restaurar")))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.status").value(404))
                 .andExpect(jsonPath("$.detail")
@@ -175,7 +179,7 @@ class PreguntaControllerTest {
                                 "La pregunta ya fue restaurada",
                                 null)));
 
-        mockMvc.perform(post("/api/preguntas/22/restaurar"))
+        mockMvc.perform(comoConsultor(post("/api/preguntas/22/restaurar")))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.codigo")
                         .value("PREGUNTA_YA_RESTAURADA"));
@@ -187,9 +191,9 @@ class PreguntaControllerTest {
                 .thenReturn(List.of(
                         new PreguntaDTO("Competencia", "Factor", "Pregunta")));
 
-        mockMvc.perform(get("/api/preguntas")
+        mockMvc.perform(comoConsultor(get("/api/preguntas")
                         .param("competencia", "Competencia")
-                        .param("pregunta", "texto"))
+                        .param("pregunta", "texto")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].competencia").value("Competencia"))
                 .andExpect(jsonPath("$[0].factor").value("Factor"))
@@ -203,7 +207,7 @@ class PreguntaControllerTest {
                         3,
                         "COMPETENCIA")));
 
-        mockMvc.perform(get("/api/preguntas/competencias"))
+        mockMvc.perform(comoConsultor(get("/api/preguntas/competencias")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].codigo").value(3))
                 .andExpect(jsonPath("$[0].nombre").value("COMPETENCIA"));
@@ -216,7 +220,8 @@ class PreguntaControllerTest {
                         new FactorCatalogoDTO(7, "FACTOR 1", 1),
                         new FactorCatalogoDTO(8, "FACTOR 2", 2)));
 
-        mockMvc.perform(get("/api/preguntas/competencias/3/factores"))
+        mockMvc.perform(comoConsultor(
+                        get("/api/preguntas/competencias/3/factores")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].codigo").value(7))
                 .andExpect(jsonPath("$[0].nombre").value("FACTOR 1"))
@@ -231,7 +236,7 @@ class PreguntaControllerTest {
                         12L,
                         "OPCIÓN")));
 
-        mockMvc.perform(get("/api/preguntas/opciones-respuesta"))
+        mockMvc.perform(comoConsultor(get("/api/preguntas/opciones-respuesta")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].idOpcionRespuesta").value(12))
                 .andExpect(jsonPath("$[0].nombre").value("OPCIÓN"));
@@ -244,7 +249,8 @@ class PreguntaControllerTest {
                         new ItemOpcionCatalogoDTO(21L, "PRIMERO", 1),
                         new ItemOpcionCatalogoDTO(22L, "SEGUNDO", 2)));
 
-        mockMvc.perform(get("/api/preguntas/opciones-respuesta/12/items"))
+        mockMvc.perform(comoConsultor(
+                        get("/api/preguntas/opciones-respuesta/12/items")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].idItemOpcion").value(21))
                 .andExpect(jsonPath("$[0].descripcion").value("PRIMERO"))
@@ -260,16 +266,18 @@ class PreguntaControllerTest {
                 .thenReturn(List.of());
         when(gestorPregunta.listarItemsDisponibles(12L)).thenReturn(List.of());
 
-        mockMvc.perform(get("/api/preguntas/competencias"))
+        mockMvc.perform(comoConsultor(get("/api/preguntas/competencias")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$").isEmpty());
-        mockMvc.perform(get("/api/preguntas/competencias/3/factores"))
+        mockMvc.perform(comoConsultor(
+                        get("/api/preguntas/competencias/3/factores")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$").isEmpty());
-        mockMvc.perform(get("/api/preguntas/opciones-respuesta"))
+        mockMvc.perform(comoConsultor(get("/api/preguntas/opciones-respuesta")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$").isEmpty());
-        mockMvc.perform(get("/api/preguntas/opciones-respuesta/12/items"))
+        mockMvc.perform(comoConsultor(
+                        get("/api/preguntas/opciones-respuesta/12/items")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$").isEmpty());
     }
@@ -281,7 +289,8 @@ class PreguntaControllerTest {
                         "la competencia",
                         999));
 
-        mockMvc.perform(get("/api/preguntas/competencias/999/factores"))
+        mockMvc.perform(comoConsultor(
+                        get("/api/preguntas/competencias/999/factores")))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.status").value(404));
     }
@@ -293,7 +302,8 @@ class PreguntaControllerTest {
                         "la opción de respuesta",
                         999L));
 
-        mockMvc.perform(get("/api/preguntas/opciones-respuesta/999/items"))
+        mockMvc.perform(comoConsultor(
+                        get("/api/preguntas/opciones-respuesta/999/items")))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.status").value(404));
     }
@@ -315,5 +325,11 @@ class PreguntaControllerTest {
                   ]
                 }
                 """;
+    }
+
+    private MockHttpServletRequestBuilder comoConsultor(
+            MockHttpServletRequestBuilder solicitud) {
+        return solicitud.with(user("JPEREZ").roles("CONSULTOR"))
+                .with(csrf());
     }
 }

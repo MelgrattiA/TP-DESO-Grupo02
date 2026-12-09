@@ -17,7 +17,7 @@ import com.CapitalHumano.trabajointegrador.dto.CandidatoClaveDTO;
 import com.CapitalHumano.trabajointegrador.dto.CandidatoDTO;
 import com.CapitalHumano.trabajointegrador.dto.CompetenciaPonderadaDTO;
 import com.CapitalHumano.trabajointegrador.service.EvaluadorCandidato;
-import com.CapitalHumano.trabajointegrador.dto.PuestoEvaluadoDTO;
+import com.CapitalHumano.trabajointegrador.dto.PuestoDTO;
 
 import lombok.RequiredArgsConstructor;
 
@@ -58,7 +58,7 @@ public class EvaluadorController {
     }
 
     @GetMapping("/puestos")
-    public ResponseEntity<List<PuestoEvaluadoDTO>> obtenerPuestos(){
+    public ResponseEntity<List<PuestoDTO>> obtenerPuestos(){
         return ResponseEntity.ok(evaluadorCandidato.obtenerPuestos());
     }
 

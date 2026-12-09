@@ -1,0 +1,735 @@
+@startuml
+
+' ==========================================
+' CONFIGURACIÓN VISUAL
+' ==========================================
+skinparam nodesep 35
+skinparam ranksep 55
+skinparam linetype ortho
+
+' ==========================================
+' INTERFACES
+' ==========================================
+
+interface GestorEntidades {
+  + buscar(nombre: String): List<aux>
+  + crear(): void
+  + modificar(c: aux): void
+  + eliminar(c: aux): void
+  + generarRegistro(List<datos>): void
+  + guardarRegistro(): void
+}
+
+interface GestorInformes {
+  + generarInforme(nombre: String, list <info>): void
+  + guardarInforme(): void
+  + exportarInforme(): void
+}
+
+' ==========================================
+' PATRÓN STATE: ESTADOS DE CUESTIONARIO
+' ==========================================
+
+interface EstadoCuestionario {
+  + verificarAccesos(c: Cuestionario): Boolean
+  + calcularPuntajeFinal(c: Cuestionario): void
+}
+
+class EstadoSinContestar {
+  + verificarAccesos(c: Cuestionario): Boolean
+  + calcularPuntajeFinal(c: Cuestionario): void
+}
+
+class EstadoEnProceso {
+  + verificarAccesos(c: Cuestionario): Boolean
+  + calcularPuntajeFinal(c: Cuestionario): void
+}
+
+class EstadoCompleto {
+  + verificarAccesos(c: Cuestionario): Boolean
+  + calcularPuntajeFinal(c: Cuestionario): void
+}
+
+class EstadoIncompleto {
+  + verificarAccesos(c: Cuestionario): Boolean
+  + calcularPuntajeFinal(c: Cuestionario): void
+}
+
+EstadoSinContestar .up.|> EstadoCuestionario
+EstadoEnProceso .up.|> EstadoCuestionario
+EstadoCompleto .up.|> EstadoCuestionario
+EstadoIncompleto .up.|> EstadoCuestionario
+
+' ==========================================
+' CLASES DE DOMINIO (ENTIDADES)
+' ==========================================
+
+class Usuario {
+  - nombreUsuario: String
+  - perfil: String
+}
+
+class Candidato {
+  - nroCandidato: Integer
+  - apellido: String
+  - nombre: String
+  - tipoDocumento: String
+  - nroDocumento: Interger
+  - fechaNacimiento: Date
+  - genero: String
+  - nacionalidad: String
+  - email: String
+  - escolaridad: String
+  - eliminado: Boolean
+  + completarCuestionario(cuestionario: Cuestionario): void
+}
+
+class Evaluacion
+{
+  - idEvaluacion: Integer
+  - numeroEvaluacion: Integer
+}
+
+class Puesto {
+  - codigoPuesto: String
+  - nombrePuesto: String
+  - descripcion: String
+  - empresa: String
+  - eliminado: Boolean
+}
+
+class CaracteristicaPuesto {
+  - ponderacionMinima: BigDecimal
+}
+
+class Competencia {
+  - codigo: Integer
+  - nombre: String
+  - descripcion: String
+  - eliminado: Boolean
+}
+
+class Cuestionario {
+  - clave: String
+  - fechaInicio: DateTime
+  - fechaCreacion: DateTime
+  - fechaUltimoIngreso: DateTime
+  - fechaFinalizacion: DateTime
+  - puntajeFinal: BigDecimal
+  - cantidadAccesos: Integer
+  + verificarAccesos(): Boolean
+  + calcularPuntajeFinal(): void
+}
+
+class ItemOpcion {
+  - ordenVisualizacion: Interger
+  - descripcion: String
+}
+
+class Factor {
+  - codigo: Integer
+  - nombre: String
+  - descripcion: String
+  - nroOrden: Integer
+  - eliminado: Boolean
+}
+
+class Pregunta {
+  - codigo: Integer
+  - nombre: String 
+  - pregunta: String 
+  - descripcion: String 
+  - eliminado: Boolean
+}
+
+
+class BloquePregunta {
+  - nroOrden: Integer
+}
+
+class PreguntaBloque {
+  - ordenEnBloque: Integer
+}
+
+class PonderacionItem {
+  - ponderacion: BigDecimal
+}
+
+Cuestionario "1" *-down- "1..*" BloquePregunta : se divide en
+BloquePregunta "1" *-down- "1..*" PreguntaBloque : contiene
+PreguntaBloque "*" --> "1" Pregunta : presenta
+PreguntaBloque "*" --> "0..1" PonderacionItem : eligio
+Pregunta "1" -- "*" PonderacionItem : valora
+ItemOpcion "1" -- "*" PonderacionItem : setea
+
+
+class Ponderacion
+{
+  - ponderacion: BigDecimal
+}
+
+class OpcionRespuesta {
+  - nombre: String
+  - descripcion: String
+  - eliminado: Boolean
+}
+
+class RegistroEliminacion {
+  - nombreUsuario: String
+  - fecha: Date
+  - hora: Hour
+}
+
+' ==========================================
+' CLASES DTO (DATA TRANSFER OBJECTS)
+' ==========================================
+
+class CompetenciaDTO {
+  - codigo : String
+  - nombre : String
+}
+
+
+
+class GestionaCompetenciaDTO {
+  - codigo : String
+  - nombre : String
+  - descripcion : String
+}
+
+class CandidatoEvaluadoDTO {
+  - apellido: String
+  - nombre: String
+  - tipoDocumento: String
+  - nroDocumento: Interger
+  - claveIngreso: String
+}
+
+class PuestoDTO {
+  - codigo: String
+  - nombre: String
+  - empresa: String
+}
+
+class PuestoEvaluadorDTO {
+  - nombre: String
+  - empresa: String
+}
+
+class GestionarPuestoDTO {
+  - codigo : String
+  - nombre : String
+  - empresa : String
+  - descripcion : String
+  - competencias : list<Competencia>
+}
+
+class EstadisticasInformeDTO {
+  - candidatosCreados: Integer
+  - candidatosActualizados: Integer
+  - candidatosEliminados: Integer
+}
+
+class CandidatoDTO {
+  - apellido: String
+  - nombre: String
+  - tipoDocumento : String
+  - nroDocumento : Interger
+  - nroCandidato : Interger
+  - fechaFinalizacion : Date
+}
+
+class FactorDTO {
+  - nombreFactor: String
+  - codigoFactor: String
+  - nombreCompetencia: String
+}
+
+class GestionarFactorDTO {
+  - nombreFactor: String
+  - codigoFactor: String
+  - descripcion : String
+  - nombreCompetencia: list<String>
+  - nroOrden: list<String>
+}
+
+class PreguntaDTO {
+  - competencia: String
+  - factor: String
+  - pregunta: String
+}
+
+class CompetenciaEvaluadorDTO{
+  - nombreCompetencia : String
+  - ponderacion: BigDecimal
+}
+
+class GestionarpreguntaDTO {
+  - competencia : List<String>
+  - factor : List<String>
+  - nombrePregunta : String
+  - pregunta : String
+  - descripcion : String
+  - opcionRespuestas: List<OpcionRespuesta>
+}
+
+class OpcionRespuestaDTO {
+  - nombre : String
+  - descripcion : String
+}
+
+class GestionarOpcionRespuestaDTO {
+  - nombre : String
+  - descripcion : String
+  - listaOpciones : list<ordenVisualizacion : Interger, descripcion : String>
+}
+
+class OrdenMeritoDTO {
+  - posicion : Integer
+  - nombre : String
+  - apellido : String
+  - tipoDocumento : String
+  - nroDocumento: Integer
+  - fechaInicio: Date
+  - fechaFin|ultimoIngreso: Date
+  - cantidadAccesos: Interger
+  - puntajeObtenido: BigDecimal
+  - superaMinimo: Boolean
+}
+
+class PuestoOrdenMeritoDTO {
+  - codigo : String
+  - nombrePuesto : String
+  - emprese : String
+  - candidatos : Interger
+  - evaluacionesCompletadas : Interger
+}
+
+class CuestionarioDTO
+{
+  - nombre : String
+  - apellido : String
+  - tipoDocumento : String
+  - nroDocumento: Integer
+  - fechaInicio: Date
+  - fechaFinalizacion: Date
+  - cantidadAccesos: Interger
+  - puntajeObtenido: BigDecimal
+}
+
+
+class RegistroActualizacionDeEstadoDAO
+{
+  + crear(): RegistroActualizacionDeEstado
+}
+
+class RegistroActualizacionDeEstado {
+  - fecha : Date
+  - hora : Hour
+  - accion : String
+}
+
+
+RegistroActualizacionDeEstadoDAO ..> RegistroActualizacionDeEstado
+' ==========================================
+' CLASES DAO (DATA ACCESS OBJECTS)
+' ==========================================
+
+interface UsuarioDAO {
+  + buscar(nombre: String, contrasenia: String): Usuario
+}
+
+interface CompetenciaDAO {
+  + buscar(nombre: String): List<Competencia>
+  + crear(): Competencia
+  + modificar(c: Competencia): void
+  + eliminar(c: Competencia): void
+}
+
+interface RegistroEliminacionDAO {
+  + crear(): RegistroEliminacion
+}
+
+interface CandidatoDAO {
+  + buscar(nombre: String, nroDoc: Integer, clave: String): List<Candidato>
+  + crear(): Candidato
+  + modificar(c: Candidato): void
+  + eliminar(c: Candidato): void
+}
+
+interface PuestoDAO {
+  + buscar(codigo: String, nombre: String, empresa: String): List<Puesto>
+  + crear(): Puesto
+  + modificar(p: Puesto): void
+  + eliminar(p: Puesto): void
+}
+
+interface FactorDAO {
+  + buscar(nombre: String): List<Factor>
+  + crear(): Factor
+  + modificar(f: Factor): void
+  + eliminar(f: Factor): void
+}
+
+interface PreguntaDAO {
+  + buscar(competencia: String, factor: String, nombre: String): List<Pregunta>
+  + crear(): Pregunta
+  + modificar(p: Pregunta): void
+  + eliminar(p: Pregunta): void
+}
+
+interface OpcionRespuestaDAO {
+  + buscar(nombre: String): List<OpcionRespuesta>
+  + crear(): OpcionRespuesta
+  + modificar(o: OpcionRespuesta): void
+  + eliminar(o: OpcionRespuesta): void
+}
+
+interface CuestionarioDAO {
+  + buscar(estado: EstadoCuestionario): List<Cuestionario>
+  + crear(): Cuestionario
+  + modificar(c: Cuestionario): void
+  + eliminar(c: Cuestionario): void
+}
+
+' ==========================================
+' GESTORES, PANTALLAS Y SERVICIOS
+' ==========================================
+
+class PantallaGeneralConsultor {
+  + presionarImportarCandidatos(): void
+  + presionarResultadosCandidatos(): void
+  + presionaGestionarCompetencias(): void
+  + presionaGestionarPuesto(): void
+  + presionaGestionarPreguntas(): void
+  + presionaGestionarOpcionRespuestas() : void
+  + presionaGestionarFactores(): void
+  + presionaEmitirOrdenMerito(): void
+  + presionaEmitirReporteComparativo(): void
+}
+
+' === PATRÓN FACADE ===
+class FachadaConsultor {
+  + importarCandidatos(): void
+  + resultadosCandidatos(): void
+  + gestionarCompetencias(): void
+  + gestionarPuesto(): void
+  + gestionarPreguntas(): void
+  + gestionarOpcionRespuestas() : void
+  + gestionarFactores(): void
+  + emitirOrdenMerito(): void
+  + emitirReporteComparativo(): void
+}
+
+class GestorAutenticacion {
+  + seleccionarAccesoConsultor(): void
+  + seleccionarAccesoCandidato(): void
+  + ingresarDatosConsultor(usuario: String, contrasenia: String): void
+  + ingresarDatosCandidato(tipoDoc: String, nroDoc: Integer, clave: String): void
+  + presionarIngresar(): void
+  + presionarSalir(): void
+  + mostrarError(mensaje: String): void
+  + blanquearCampos(): void
+  + validarUsuario(nombre: String, contrasenia: String): void
+  + validarCandidato(tipoDoc: String, nroDoc: Integer, clave: String): void
+  - verificarLDAP(usuario: String, contrasenia: String): Boolean
+  + iniciarCuestionario(candidato: Candidato): void
+}
+
+class GestorCompetencia {
+  + ingresarCriterio(nombre: String): void
+  + buscarCompetencia(): List<CompetenciaDTO>
+  + seleccionarCompetencia(c: Competencia): void
+  + nuevaCompetencia(): void
+  + modificarCompetencia(): void
+  + eliminarCompetencia(): void
+  + presionarSalir(): void
+  + generarRegistro(usuario: Usuario, fecha: Date, hora: Hour ): void
+  + guardarRegistro(): void
+}
+
+class EvaluadorCandidato {
+  + buscarCandidato(nombre: String, apellido: String, nroCandidato: Interger) : List<Candidato>
+  + selecccionar(candidato: Candidato): void
+  + mostrarError(mensaje: String): void
+  + mostrarPantallaEvaluacion(): void
+  + obtenerPuestos(): List<PuestoEvaluadorDTO>
+  + seleccionarPuesto(puesto: PuestoEvaluadorDTO): void
+  + generarListaInformativaCompetencia(): List<CompetenciaEvaluadorDTO>
+  + generarListaCandidatosEvaluados(List<candidato: Candidato>): list<CandidatoEvaluadoDTO>
+  + generarClaveIngreso(): void
+  + guardarInformacionIngresada(): void
+  + cancelar(): void
+  + exportarListaCandidatos(): void
+  + guardarListaCandidatosEvaluados(rutaDestino: String, nombreArchivo: String):void
+}
+
+class GestorPuesto {
+  + buscarPuestos(codigo: String, nombre: String, empresa: String): List<Puesto>
+  + nuevoPuesto(): void
+  + validarDatosCompletos(codigoPuesto:String, nombrePuesto:String, descripcion:String, empresa:String, competencias:list<Competencia>): Boolean
+  + verificarUnicidad(codigo: String, nombrePuesto: String): Boolean
+  + registrarPuesto(codigoPuesto:String, nombrePuesto:String, descripcion:String, empresa:String, competencias:list<Competencia>): Puesto
+  + modificarPuesto(puesto: Puesto,  nombrePuesto:String, descripcion:String, empresa:String, competencias:list<Competencia>): void
+  + eliminarPuesto(puesto: Puesto): void
+  + actualizarGrilla(): void
+  + generarRegistro(usuario: Usuario, fecha: Date, hora: Hour): void
+  + guardarRegistro(): void
+}
+
+class GestorImportacionCandidatos {
+  + seleccionarArchivo(): String
+  + presionarImportar(): void
+  + mostrarProgreso(): void
+  + importarInforme(ruta: String): EstadisticasInformeDTO
+  + guardarInforme(EstadisticasInformeDTO): void
+  + presionarAceptar(): void
+  + cancelar(): void
+  - leerArchivoCSV(ruta: String): void
+}
+
+class GestorResultadoFuncion {
+  + buscarFunciones(nombrePuesto:String, empresa:String, fechaDesde:Date,fechaHasta:Date): List<Puesto>
+  + obtenerCandidatos(puesto: Puesto): List<CandidatoDTO>
+  + generarArchivoCSV(puesto: Puesto, rutaDestino: String): void
+  + exportarInforme(): void
+  + guardarInforme(): void
+  + ingresarFiltros(nombrePuesto: String, empresa: String, fechaDesde: Date, fechaHasta: Date): void
+  + seleccionarPuesto(puesto: Puesto): void
+  + seleccionarCarpetaGuardado(ruta: String): void
+  + mensajeError(mensaje: String): void
+  + generarReporteComparativo(puesto: Puesto, candidato: Candidato): void
+}
+
+class GestorFactores {
+  + buscarFactor(nombreFactor: String, nombreCompetencia: String): List<FactorDTO>
+  + nuevoFactor(codigo: Integer, nombre: String, descripcion: String, codigoCompetencia: Integer, nroOrden: Integer): void
+  + modificarFactor(codigo: Integer, nombre: String, descripcion: String, codigoCompetencia: Integer, nroOrden: Integer): void
+  + eliminarFactor(factor: factor): void
+  + mostrarGrilla(factores: List<FactorDTO>): void
+  + eliminarPreguntas(): void
+  + generarRegistro(): RegistroEliminacionDTO
+  + guardarRegistro(informe: RegistroEliminacionDTO): void
+}
+
+class GestorPregunta {
+  + buscarPreguntas(competencia: String, factor: String, pregunta: String): List<PreguntaDTO>
+  + altaPregunta(): void
+  + normalizarLiterales(nombre: String, pregunta: String, descripcion: String): GestionarpreguntaDTO
+  + verificarDuplicadosActivos(pregunta: Pregunta): Boolean
+  + recuperarCoincidenciasEliminadas(pregunta: Pregunta): List<Pregunta>
+  + restaurarPregunta(codigo: Integer): void
+  + seleccionarPregunta(PreguntaDTO) : void
+  + modificarPregunta(preguntaNombre: string): void
+  + bajaPregunta(preguntaNombre: string): void
+  + mostrarGrilla(preguntas: List<PreguntaDTO>): void
+  - validarOmision(competencia: String, factor: String, pregunta: String): Boolean
+  - validacionExistencia(): void
+  + generarRegistro(): RegistroEliminacionDTO
+  + guardarRegistro(registro: RegistroEliminacionDTO): void
+  + generarPreguntaConIA(competencia: Competencia, factor: Factor): Pregunta
+}
+
+class ServicioIAGenerativa {
+  + solicitarGeneracion(competencia: Competencia, factor: Factor): Pregunta
+}
+
+class GestorOpcionRespuesta {
+  + crearOpcionRespuesta(nombre: String, descripcion: String, listaOpciones: List<ItemOpcion>): OpcionRespuesta
+  + buscarOpcionRespuesta(nombre: String): OpcionRespuestaDTO
+  + modificarOpcionRespuesta(opcion: OpcionRespuesta, descripcionnueva: String): void
+  + eliminarOpcionRespuesta(opcion: OpcionRespuesta): void
+  - validarDatosCompletos(nombre: String,descripcion: String, opciones: List<ItemOpcion>): Boolean
+  - verificarUnicidadNombre(nombre: String): Boolean
+  - verificarOrdenConsecutivo(opciones: List<OpcionRespuesta>): Boolean
+  - verificarNoDuplicados(opciones: List<OpcionRespuesta>): Boolean
+  - verificarUsoPreguntas(opcion: OpcionRespuesta): Boolean
+  + generarRegistroEliminacion(usuario: Usuario, fecha: Date, hora: Hour): void
+}
+
+class GestorOrdenMerito {
+  + buscarPuestos(codigo: String, nombre: String, empresa: String): List<PuestoOrdenMeritoDTO>
+  + obtenerCuestionarios(puesto: Puesto): List<Cuestionario>
+  + generarOrdenMerito(puesto: Puesto, cuestionarios: List<Cuestionario>): List<OrdenMeritoDTO>
+  - agruparCandidatosPorEstado(cuestionarios: List<Cuestionario>): void
+  - verificarPuntajesMinimos(cuestionario: Cuestionario, puesto: Puesto): Boolean
+  - ordenarPorPuntaje(cuestionarios: List<Cuestionario>): List<Cuestionario>
+  + enviarAImprimir(orden: List<OrdenMeritoDTO>): void
+  + precionaCancelar():void
+}
+
+class GestorCuestionario {
+  + finalizarCuestionariosVencidos(): void
+  + buscarCuestionariosEnProcesoVencidos(): List<Cuestionario>
+  + buscarCuestionariosActivosVencidos(): List<Cuestionario>
+  - actualizarEstadoCuestionario(cuestionario: Cuestionario, nuevoEstado: EstadoCuestionario): RegistroActualizacionDeEstadoDTO
+  + generarRegistroEjecucion(claveCuestionario: String, fechaEjecucion: Date, horaEjecucion: Hour, accion: String): void
+  + guardarRegistro()
+  + creaCuestionarioActivo(): Cuestionario
+  + completarCuestionario(cuestionario: Cuestionario): void
+  + validarRespuestasCuestionario(): void
+  + guardarestadoCuestionario(): void
+}
+
+' ==========================================
+' RELACIONES - IMPLEMENTACIONES Y HERENCIA
+' ==========================================
+
+GestorPuesto .left.|> GestorEntidades : usa
+GestorCompetencia .left.|> GestorEntidades : usa
+GestorPregunta .left.|> GestorEntidades: usa
+GestorFactores .left.|> GestorEntidades: usa
+GestorOpcionRespuesta .left.|> GestorEntidades: usa
+GestorResultadoFuncion .left.|> GestorInformes : usa
+
+' ==========================================
+' RELACIONES - ASOCIACIONES Y COMPOSICIONES
+' ==========================================
+
+
+Cuestionario "*" -right-> "1" Candidato : realizado por >
+Cuestionario -down-> EstadoCuestionario : posee
+OrdenMeritoDTO "*" -right-> "1" CuestionarioDTO : clasifica >
+
+CuestionarioDTO --> GestorCuestionario
+
+Puesto "1" <-down- "*" Evaluacion : tiene asignados
+
+Evaluacion "1" <-down- "*" Cuestionario: participa en
+
+Puesto "*" --> "*" Competencia : tiene
+(Puesto, Competencia) .. CaracteristicaPuesto
+
+Competencia "1" -right-> "*" Factor
+Factor o-down- Pregunta
+Pregunta "*" -right-> "1" OpcionRespuesta : utiliza >
+
+' ==========================================
+' RELACIONES - DEPENDENCIAS DE DTOs
+' ==========================================
+
+
+EvaluadorCandidato ..> CompetenciaEvaluadorDTO
+EvaluadorCandidato ..> PuestoEvaluadorDTO
+GestorCompetencia .right.> CompetenciaDTO
+GestionaCompetenciaDTO .right.> CompetenciaDTO : usado en modificacion y creacion
+EvaluadorCandidato .right.> CandidatoEvaluadoDTO
+GestorPuesto .right.> PuestoDTO
+GestorPuesto .right.> GestionarPuestoDTO : usado en modificacion y creacion
+GestorImportacionCandidatos .right.> EstadisticasInformeDTO
+GestorResultadoFuncion .right.> CandidatoDTO
+GestorFactores .right.> FactorDTO
+GestorFactores .right.> GestionarFactorDTO : usado en modificacion y agregacion
+GestorFactores .right.> RegistroEliminacionDAO
+GestorPregunta .right.> PreguntaDTO
+GestorPregunta .right.> GestionarpreguntaDTO : usado en modificacion y agregacion
+GestorPregunta .right.> RegistroEliminacionDAO
+GestorOpcionRespuesta .right.> OpcionRespuestaDTO
+GestorOpcionRespuesta .right.> RegistroEliminacionDAO
+GestorOpcionRespuesta .right.> GestionarOpcionRespuestaDTO : usado en modificacion y creacion
+GestorOrdenMerito .right.> PuestoOrdenMeritoDTO
+GestorOrdenMerito .right.> OrdenMeritoDTO : genera >
+GestorCuestionario .right.> RegistroActualizacionDeEstadoDAO
+
+
+RegistroEliminacionDAO ..> RegistroEliminacion
+' ==========================================
+' RELACIONES - DEPENDENCIAS DE VISTAS/GESTORES
+' ==========================================
+
+OpcionRespuesta "1"--> "*" ItemOpcion
+
+GestorAutenticacion .down.> PantallaGeneralConsultor : invoca
+
+PantallaGeneralConsultor .down.> FachadaConsultor : invoca
+
+FachadaConsultor .down.> GestorPuesto: delega
+FachadaConsultor .down.> GestorCompetencia: delega
+FachadaConsultor .down.> GestorResultadoFuncion: delega
+FachadaConsultor .down.> GestorImportacionCandidatos: delega
+FachadaConsultor .down.> GestorOrdenMerito: delega
+FachadaConsultor .down.> GestorOpcionRespuesta: delega
+FachadaConsultor .down.> EvaluadorCandidato: delega
+FachadaConsultor .down.> GestorPregunta: delega
+FachadaConsultor .down.> GestorFactores: delega
+
+' ==========================================
+' RELACIONES - DEPENDENCIAS GESTORES -> SERVICIOS/DAOs/DOMINIO
+' ==========================================
+GestorFactores ..> Factor
+
+GestorPregunta ..> Pregunta
+
+GestorOpcionRespuesta ..> OpcionRespuesta
+
+GestorCompetencia ..> Competencia
+
+GestorPuesto ..> Puesto
+
+GestorCuestionario ..> Cuestionario
+
+GestorCompetencia ..> RegistroEliminacionDAO
+
+GestorPuesto ..> RegistroEliminacionDAO
+
+GestorAutenticacion .down.> UsuarioDAO
+GestorAutenticacion .down.> CandidatoDAO : gestiona a
+GestorAutenticacion .down.> CuestionarioDAO : consulta
+
+GestorPuesto .down.> PuestoDAO : gestiona
+GestorPuesto .down.> CompetenciaDAO : consulta
+
+GestorCompetencia .down.> CompetenciaDAO
+
+GestorCompetencia ..> GestionaCompetenciaDTO
+
+EvaluadorCandidato .down.> PuestoDAO
+EvaluadorCandidato .down.> CandidatoDAO
+EvaluadorCandidato .down.> GestorCuestionario: solicita creacion
+
+GestorImportacionCandidatos .down.> CandidatoDAO : gestiona
+
+GestorResultadoFuncion .down.> PuestoDAO : busca | gestiona
+GestorResultadoFuncion .down.> CandidatoDAO : obtiene datos
+
+GestorFactores .down.> FactorDAO : gestiona >
+GestorFactores .down.> GestorPregunta : solicita baja de preguntas
+
+GestorPregunta .down.> ServicioIAGenerativa : invoca >
+GestorPregunta .down.> PreguntaDAO : gestiona >
+GestorPregunta .down.> UsuarioDAO
+
+GestorOpcionRespuesta .down.> OpcionRespuestaDAO
+GestorOpcionRespuesta .down.> PreguntaDAO : consulta uso >
+
+GestorOrdenMerito .down.> PuestoDAO
+GestorOrdenMerito .down.> CuestionarioDAO
+
+GestorCuestionario .down.> CuestionarioDAO : invoca >
+
+Candidato .right.> GestorCuestionario: le pasa valores
+
+' ==========================================
+' RELACIONES - DEPENDENCIAS DAOs/SERVICIOS -> DOMINIO
+' ==========================================
+OpcionRespuestaDAO .down.> ItemOpcion
+UsuarioDAO .down.> Usuario
+CompetenciaDAO .down.> Competencia
+CandidatoDAO .down.> Candidato
+PuestoDAO .down.> CaracteristicaPuesto
+PuestoDAO .down.> Puesto
+FactorDAO .down.> Factor
+PreguntaDAO .down.> Pregunta
+ServicioIAGenerativa .down.> PreguntaDAO
+OpcionRespuestaDAO .down.> OpcionRespuesta
+CuestionarioDAO .down.> Cuestionario
+
+@enduml
+
+
+
+
+
+
+
+

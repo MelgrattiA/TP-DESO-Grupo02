@@ -2,8 +2,10 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { backendFetch } from "../../../lib/backendApi";
+import SessionGuard from "../../../components/SessionGuard";
 
-const API_BASE = "http://localhost:8080/api/evaluar";
+const API_BASE = "/evaluar";
 
 function AvatarPlaceholder({ size = "md" }) {
   const dimensions = size === "sm" ? "w-10 h-10" : "w-14 h-14";
@@ -25,7 +27,7 @@ function AvatarPlaceholder({ size = "md" }) {
   );
 }
 
-export default function EvaluarCandidatosPage() {
+function EvaluarCandidatosPageContent() {
   const router = useRouter();
 
   // Helper para resolver el ID sin importar cómo lo serialice el DTO
@@ -75,20 +77,15 @@ export default function EvaluarCandidatosPage() {
 
     try {
       setCargando(true);
-      const res = await fetch(`${API_BASE}?${params.toString()}`);
-
-      if (!res.ok) {
-        // Excepción del backend: "Debe ingresar al menos un argumento"
-        const mensaje = await res.text();
-        setErrorBanner({ texto: mensaje });
-        return;
-      }
-
-      const data = await res.json();
+      const data = await backendFetch(
+        `${API_BASE}?${params.toString()}`
+      );
       setCandidatosDisponibles(data);
       setSeleccionadosParaAgregar([]);
-    } catch {
-      setErrorBanner({ texto: "Error de conexión con el servidor." });
+    } catch (error) {
+      setErrorBanner({
+        texto: error?.message || "Error de conexión con el servidor.",
+      });
     } finally {
       setCargando(false);
     }
@@ -114,15 +111,23 @@ export default function EvaluarCandidatosPage() {
 
     try {
       setCargando(true);
-      const res = await fetch(`${API_BASE}/validar`, {
+      await backendFetch(`${API_BASE}/validar`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
         body: JSON.stringify(seleccionadosParaAgregar),
       });
 
-      if (res.status === 409) {
-        // Backend devuelve List<Integer> con IDs que tienen cuestionario Activo o En Proceso
-        const idsInvalidos = await res.json();
+      const nuevosCandidatos = candidatosDisponibles.filter(
+        (c) =>
+          seleccionadosParaAgregar.includes(getIdCandidato(c)) &&
+          !candidatosAEvaluar.some(
+            (ya) => getIdCandidato(ya) === getIdCandidato(c),
+          ),
+      );
+      setCandidatosAEvaluar((prev) => [...prev, ...nuevosCandidatos]);
+      setSeleccionadosParaAgregar([]);
+    } catch (error) {
+      if (error.status === 409 && Array.isArray(error.payload)) {
+        const idsInvalidos = error.payload;
         const nombresInvalidos = candidatosDisponibles
           .filter((c) => idsInvalidos.includes(getIdCandidato(c)))
           .map((c) => `${c.nombre} ${c.apellido}`);
@@ -134,24 +139,10 @@ export default function EvaluarCandidatosPage() {
         });
         return;
       }
-
-      if (!res.ok) {
-        const mensaje = await res.text();
-        setErrorBanner({ texto: mensaje });
-        return;
-      }
-
-      // Todos válidos: los pasamos a "Candidatos a Evaluar" sin duplicados
-      const nuevosCandidatos = candidatosDisponibles.filter(
-        (c) =>
-          seleccionadosParaAgregar.includes(getIdCandidato(c)) &&
-          !candidatosAEvaluar.some((ya) => getIdCandidato(ya) === getIdCandidato(c))
-      );
-
-      setCandidatosAEvaluar((prev) => [...prev, ...nuevosCandidatos]);
-      setSeleccionadosParaAgregar([]);
-    } catch {
-      setErrorBanner({ texto: "Error al validar los candidatos seleccionados." });
+      setErrorBanner({
+        texto: error?.message || "Error al validar los candidatos seleccionados.",
+      });
+      return;
     } finally {
       setCargando(false);
     }
@@ -174,22 +165,19 @@ export default function EvaluarCandidatosPage() {
 
     try {
       setCargando(true);
-      const res = await fetch(`${API_BASE}/puestos`);
-      if (!res.ok) {
-        const mensaje = await res.text();
-        setErrorBanner({ texto: mensaje });
-        return;
-      }
-
-      const listaPuestos = await res.json();
+      const listaPuestos = await backendFetch(`${API_BASE}/puestos`);
       setPuestos(listaPuestos);
       setCodPuestoSeleccionado("");
       setCompetencias([]);
       setCandidatosConClave([]);
       setPuestoConfirmado(false);
       setPaso(2);
-    } catch {
-      setErrorBanner({ texto: "No se pudieron cargar los puestos disponibles." });
+    } catch (error) {
+      setErrorBanner({
+        texto:
+          error?.message ||
+          "No se pudieron cargar los puestos disponibles.",
+      });
     } finally {
       setCargando(false);
     }
@@ -222,41 +210,26 @@ export default function EvaluarCandidatosPage() {
       setCargando(true);
 
       // 1. Validar factores evaluables y traer competencias + ponderaciones
-      const resComp = await fetch(
+      const listaCompetencias = await backendFetch(
         `${API_BASE}/puestos/${encodeURIComponent(codPuestoSeleccionado)}/competencias`
       );
-
-      if (!resComp.ok) {
-        // Excepción del backend: "Las siguientes competencias no pueden ser evaluadas: ..."
-        // o "El puesto seleccionado no tiene competencias asociadas"
-        const mensaje = await resComp.text();
-        setModalErrorCompetencias(mensaje);
-        return;
-      }
-
-      const listaCompetencias = await resComp.json();
-
       // 2. Obtener datos completos de candidatos y generar claves de 8 caracteres
       const ids = candidatosAEvaluar.map((c) => getIdCandidato(c));
-      const resClaves = await fetch(`${API_BASE}/candidatos-a-evaluar`, {
+      const listaCandidatosClave = await backendFetch(
+        `${API_BASE}/candidatos-a-evaluar`,
+        {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
         body: JSON.stringify(ids),
-      });
-
-      if (!resClaves.ok) {
-        const mensaje = await resClaves.text();
-        setErrorBanner({ texto: mensaje });
-        return;
-      }
-
-      const listaCandidatosClave = await resClaves.json();
+        }
+      );
 
       setCompetencias(listaCompetencias);
       setCandidatosConClave(listaCandidatosClave);
       setPuestoConfirmado(true);
-    } catch {
-      setErrorBanner({ texto: "Error al procesar la evaluación del puesto." });
+    } catch (error) {
+      setModalErrorCompetencias(
+        error?.message || "Error al procesar la evaluación del puesto.",
+      );
     } finally {
       setCargando(false);
     }
@@ -274,25 +247,19 @@ export default function EvaluarCandidatosPage() {
 
     try {
       setCargando(true);
-      const res = await fetch(
+      await backendFetch(
         `${API_BASE}/finalizar?codPuesto=${encodeURIComponent(codPuestoSeleccionado)}`,
         {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
           body: JSON.stringify(candidatosConClave),
         }
       );
-
-      if (!res.ok) {
-        const mensaje = await res.text();
-        setErrorBanner({ texto: mensaje });
-        return;
-      }
-
       // Paso 13 completado: mostrar modal verde de exportación a Excel
       setMostrarModalExcel(true);
-    } catch {
-      setErrorBanner({ texto: "Error al guardar la evaluación." });
+    } catch (error) {
+      setErrorBanner({
+        texto: error?.message || "Error al guardar la evaluación.",
+      });
     } finally {
       setCargando(false);
     }
@@ -368,12 +335,12 @@ export default function EvaluarCandidatosPage() {
   const handleSiExcel = () => {
     exportarExcelLocal();
     setMostrarModalExcel(false);
-    router.push("/");
+    router.push("/menu");
   };
 
   const handleNoExcel = () => {
     setMostrarModalExcel(false);
-    router.push("/");
+    router.push("/menu");
   };
 
   // =========================================================
@@ -425,7 +392,7 @@ export default function EvaluarCandidatosPage() {
                 type="button"
                 onClick={() => {
                   setModalErrorCompetencias("");
-                  router.push("/");
+                  router.push("/menu");
                 }}
                 className="bg-black text-white px-8 py-2 rounded text-sm font-medium hover:bg-gray-800 transition"
               >
@@ -722,7 +689,7 @@ export default function EvaluarCandidatosPage() {
             if (paso === 2) {
               setPaso(1);
             } else {
-              router.push("/");
+              router.push("/menu");
             }
           }}
           className="bg-black text-white px-8 py-2 rounded text-sm font-medium hover:bg-gray-800 transition"
@@ -743,7 +710,7 @@ export default function EvaluarCandidatosPage() {
           <div className="flex gap-4">
             <button
               type="button"
-              onClick={() => router.push("/")}
+              onClick={() => router.push("/menu")}
               className="bg-black text-white px-8 py-2 rounded text-sm font-medium hover:bg-gray-800 transition"
             >
               Cancelar
@@ -760,5 +727,13 @@ export default function EvaluarCandidatosPage() {
         )}
       </footer>
     </div>
+  );
+}
+
+export default function EvaluarCandidatosPage() {
+  return (
+    <SessionGuard rolRequerido="CONSULTOR">
+      <EvaluarCandidatosPageContent />
+    </SessionGuard>
   );
 }

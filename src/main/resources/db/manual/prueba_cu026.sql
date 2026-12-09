@@ -1,9 +1,7 @@
 -- Datos de prueba para recorrer CU026 de punta a punta.
 -- Ejecutar después de iniciar Spring Boot al menos una vez, para que Hibernate cree
--- las tablas. La clave del cuestionario queda fija para poder abrirla desde el front.
---
--- URL local:
--- http://localhost:3000/api/cuestionario/instrucciones?clave=T0260001
+-- las tablas. La clave del cuestionario queda fija para repetir el login del candidato
+-- desde la pantalla inicial del frontend.
 --
 -- El fixture usa dos factores con dos preguntas cada uno. Con la configuración
 -- inicial de dos preguntas por bloque, se generan dos bloques y se puede probar
@@ -136,6 +134,10 @@ ON CONFLICT (codigo_puesto) DO UPDATE SET
     descripcion = EXCLUDED.descripcion,
     empresa = EXCLUDED.empresa,
     eliminado = false;
+
+INSERT INTO evaluacion (numero_evaluacion, codigo_puesto)
+VALUES (1, 'TEST-CU026')
+ON CONFLICT (numero_evaluacion, codigo_puesto) DO NOTHING;
 
 INSERT INTO competencia (codigo, nombre, descripcion, eliminado)
 VALUES (
@@ -284,17 +286,19 @@ INSERT INTO cuestionario (
     fecha_creacion,
     cantidad_accesos,
     nro_candidato,
-    codigo_puesto,
+    id_evaluacion,
     estado_id
 )
-VALUES (
+SELECT
     'T0260001',
     CURRENT_TIMESTAMP,
     0,
     99002601,
-    'TEST-CU026',
+    evaluacion.id,
     1
-)
+FROM evaluacion
+WHERE evaluacion.codigo_puesto = 'TEST-CU026'
+  AND evaluacion.numero_evaluacion = 1
 ON CONFLICT (clave) DO UPDATE SET
     fecha_creacion = EXCLUDED.fecha_creacion,
     fecha_inicio = NULL,
@@ -303,7 +307,7 @@ ON CONFLICT (clave) DO UPDATE SET
     cantidad_accesos = 0,
     puntaje_final = NULL,
     nro_candidato = EXCLUDED.nro_candidato,
-    codigo_puesto = EXCLUDED.codigo_puesto,
+    id_evaluacion = EXCLUDED.id_evaluacion,
     estado_id = EXCLUDED.estado_id;
 
 COMMIT;
@@ -313,10 +317,13 @@ SELECT
     c.nro_candidato,
     ca.nombre,
     ca.apellido,
-    c.codigo_puesto,
+    e.numero_evaluacion,
+    p.codigo_puesto,
     ec.nombre AS estado
 FROM cuestionario c
 JOIN candidato ca ON ca.nro_candidato = c.nro_candidato
+JOIN evaluacion e ON e.id = c.id_evaluacion
+JOIN puesto p ON p.codigo_puesto = e.codigo_puesto
 JOIN estado_cuestionario ec
   ON ec.id_estado_cuestionario = c.estado_id
 WHERE c.clave = 'T0260001';

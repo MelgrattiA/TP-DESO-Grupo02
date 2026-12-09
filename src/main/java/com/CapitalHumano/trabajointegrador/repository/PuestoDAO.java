@@ -7,6 +7,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
+import com.CapitalHumano.trabajointegrador.dto.PuestoDTO;
 import com.CapitalHumano.trabajointegrador.entity.Puesto;
 
 @Repository
@@ -24,8 +25,10 @@ public interface PuestoDAO extends JpaRepository<Puesto, String> {
                    COUNT(c.clave) FILTER (WHERE c.estado_id = 3)
                        AS "evaluacionesCompletas"
             FROM puesto p
+            LEFT JOIN evaluacion e
+                ON e.codigo_puesto = p.codigo_puesto
             LEFT JOIN cuestionario c
-                ON c.codigo_puesto = p.codigo_puesto
+                ON c.id_evaluacion = e.id
             WHERE p.eliminado = false
               AND (:codigo IS NULL OR LOWER(p.codigo_puesto)
                    LIKE LOWER(CONCAT('%', :codigo, '%')))
@@ -40,4 +43,21 @@ public interface PuestoDAO extends JpaRepository<Puesto, String> {
             @Param("codigo") String codigo,
             @Param("nombre") String nombre,
             @Param("empresa") String empresa);
+
+    @Query("""
+        SELECT p
+        FROM Puesto p
+        WHERE p.eliminado = false
+        AND (:codigo IS NULL OR LOWER(p.codigoPuesto) 
+            LIKE LOWER(CONCAT('%', :codigo, '%')))
+        AND (:nombre IS NULL OR LOWER(p.nombrePuesto) 
+            LIKE LOWER(CONCAT('%', :nombre, '%')))
+        AND (:empresa IS NULL OR LOWER(p.empresa) 
+            LIKE LOWER(CONCAT('%', :empresa, '%')))
+    """)
+    public List<Puesto> buscarPuestos (
+        @Param("codigo") String codigo,
+        @Param("nombre") String nombre,
+        @Param("empresa") String empresa
+    );
 }
