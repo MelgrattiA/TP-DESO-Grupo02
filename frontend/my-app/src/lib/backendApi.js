@@ -42,12 +42,33 @@ async function leerCuerpo(response) {
  */
 export async function backendFetch(ruta, opciones = {}) {
   const { login = false, headers, ...fetchOptions } = opciones;
+  const method = (fetchOptions.method || "GET").toUpperCase();
+  let csrfToken;
+
+  if (!["GET", "HEAD", "OPTIONS", "TRACE"].includes(method)) {
+    const csrfResponse = await fetch(`${BACKEND_PREFIX}/api/auth/csrf`, {
+      credentials: "same-origin",
+    });
+    const csrfPayload = await leerCuerpo(csrfResponse);
+
+    if (!csrfResponse.ok) {
+      throw new BackendApiError(
+        csrfResponse.status,
+        csrfPayload,
+        extraerMensajeError(csrfPayload, csrfResponse.status),
+      );
+    }
+
+    csrfToken = csrfPayload.token;
+  }
+
   const response = await fetch(`${BACKEND_PREFIX}${ruta}`, {
     ...fetchOptions,
     credentials: "same-origin",
     headers: {
       ...(opciones.body ? { "Content-Type": "application/json" } : {}),
       ...headers,
+      ...(csrfToken ? { "X-CSRF-TOKEN": csrfToken } : {}),
     },
   });
 

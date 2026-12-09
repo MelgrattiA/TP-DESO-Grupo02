@@ -37,11 +37,10 @@ public class SecurityConfig {
         http
             // Conserva las reglas @CrossOrigin de los controladores.
             .cors(Customizer.withDefaults())
-            // CSRF se deshabilita por simplicidad del TP; la aplicación usa sesión.
-            .csrf(csrf -> csrf.disable())
+            .csrf(Customizer.withDefaults())
             .authorizeHttpRequests(autorizacion -> autorizacion
                 // Los dos formularios de login deben ser accesibles antes de tener sesión.
-                .requestMatchers("/api/auth/login/**").permitAll()
+                .requestMatchers("/api/auth/login/**", "/api/auth/csrf").permitAll()
                 // Consultar identidad o cerrar una sesión requiere estar autenticado.
                 .requestMatchers("/api/auth/me", "/api/auth/logout").authenticated()
                 // Las funciones de administración y evaluación son del consultor.

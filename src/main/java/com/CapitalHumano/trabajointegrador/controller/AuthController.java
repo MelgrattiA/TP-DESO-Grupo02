@@ -19,10 +19,12 @@ import org.springframework.security.core.AuthenticationException;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.core.context.SecurityContext;
+import org.springframework.security.web.csrf.CsrfToken;
 import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
 import org.springframework.security.web.context.SecurityContextRepository;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestAttribute;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -59,6 +61,12 @@ public class AuthController {
             String tipoDocumento,
             Integer nroDocumento,
             String clave) {}
+
+    @GetMapping("/csrf")
+    public Map<String, String> csrfToken(
+            @RequestAttribute("_csrf") CsrfToken csrfToken) {
+        return Map.of("token", csrfToken.getToken());
+    }
 
     // Endpoint para el login de usuarios consultores mediante LDAP.
     @PostMapping("/login/consultor")

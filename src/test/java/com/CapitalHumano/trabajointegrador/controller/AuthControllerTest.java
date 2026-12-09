@@ -2,6 +2,7 @@ package com.CapitalHumano.trabajointegrador.controller;
 
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.authentication;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
@@ -55,6 +56,7 @@ class AuthControllerTest {
                 .thenReturn(auth);
 
         mockMvc.perform(post("/api/auth/login/consultor")
+                        .with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"usuario":"jperez","password":"Clave123"}
@@ -71,6 +73,7 @@ class AuthControllerTest {
                 .thenThrow(new BadCredentialsException("credenciales inválidas"));
 
         mockMvc.perform(post("/api/auth/login/consultor")
+                        .with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"usuario":"JPEREZ","password":"incorrecta"}
@@ -90,6 +93,7 @@ class AuthControllerTest {
                         "LDAP no disponible"));
 
         mockMvc.perform(post("/api/auth/login/consultor")
+                        .with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"usuario":"JPEREZ","password":"Clave123"}
@@ -110,6 +114,7 @@ class AuthControllerTest {
                 .thenReturn(Optional.of(principal));
 
         mockMvc.perform(post("/api/auth/login/candidato")
+                        .with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {
@@ -132,6 +137,7 @@ class AuthControllerTest {
                         new CandidatoPrincipal(99002602, "ABCDEFGH")));
 
         mockMvc.perform(post("/api/auth/login/candidato")
+                        .with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {
@@ -153,6 +159,7 @@ class AuthControllerTest {
                 .thenReturn(Optional.empty());
 
         mockMvc.perform(post("/api/auth/login/candidato")
+                        .with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {
@@ -175,6 +182,19 @@ class AuthControllerTest {
                 .andExpect(content().contentTypeCompatibleWith(
                         MediaType.APPLICATION_PROBLEM_JSON))
                 .andExpect(jsonPath("$.detail").value("Debe iniciar sesión"));
+    }
+
+    @Test
+    void csrfTokenEstaDisponibleAntesDeAutenticarse() throws Exception {
+        mockMvc.perform(get("/api/auth/csrf"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.token").isNotEmpty());
+    }
+
+    @Test
+    void loginSinTokenCsrfDevuelve403() throws Exception {
+        mockMvc.perform(post("/api/auth/login/consultor"))
+                .andExpect(status().isForbidden());
     }
 
     @Test
@@ -211,7 +231,7 @@ class AuthControllerTest {
 
     @Test
     void logoutSinSesionDevuelve401ProblemDetail() throws Exception {
-        mockMvc.perform(post("/api/auth/logout"))
+        mockMvc.perform(post("/api/auth/logout").with(csrf()))
                 .andExpect(status().isUnauthorized())
                 .andExpect(content().contentTypeCompatibleWith(
                         MediaType.APPLICATION_PROBLEM_JSON))
@@ -226,6 +246,7 @@ class AuthControllerTest {
                 List.of(new SimpleGrantedAuthority("ROLE_CONSULTOR")));
 
         mockMvc.perform(post("/api/auth/logout")
+                        .with(csrf())
                         .with(authentication(auth)))
                 .andExpect(status().isOk())
                 .andExpect(cookie().exists("JSESSIONID"))
