@@ -1,21 +1,32 @@
 # TP-DESO-Grupo02
-Trabajo Practico de Diseño de Sistemas entrega 7 y 8
+Trabajo Practico de Desarollo de Software 2026-UTN Santa Fe
 
 ## Requisitos
 
 - Docker Desktop con Docker Compose.
 - Java compatible con el proyecto y Node.js/npm.
 
-## Iniciar PostgreSQL con Docker
+## Iniciar PostgreSQL y LDAP con Docker
 
-La primera vez, asegurate de que Docker Desktop esté iniciado. Luego, desde la carpeta raíz del repositorio, ejecutá:
+La primera vez, asegurate de que Docker esté iniciado. Desde la carpeta raíz del repositorio, ejecutá:
 
-```powershell
+```bash
 docker compose up -d
 docker compose ps
 ```
 
 PostgreSQL queda disponible en `localhost:5433` (el puerto interno de PostgreSQL en Docker sigue siendo `5432`), con la base `gestion_evaluaciones` y el usuario/contraseña `admin`/`admin`. Se usa el puerto `5433` del equipo para evitar conflictos con una instalación local de PostgreSQL que ya ocupe `5432`. Docker guarda los datos en un volumen persistente llamado `tpimplementacion-cuestionario-postgres-data`; detener o recrear el contenedor no borra ese volumen.
+
+El servicio LDAP también se inicia con Compose y escucha en `localhost:1389`. Usa el dominio `dc=capitalhumano,dc=com,dc=ar` y carga los usuarios de desarrollo desde `ldap/consultores.ldif`. La cuenta de prueba es `JPEREZ` con contraseña `Clave123`; es solo para desarrollo.
+
+El candidato no inicia sesión con una contraseña propia: debe ingresar el tipo y número de documento junto con la clave del cuestionario. Para que funcione, iniciá PostgreSQL y cargá los datos de ejemplo que incluyen el fixture CU-026.
+
+Los mismos comandos están disponibles en PowerShell:
+
+```powershell
+docker compose up -d
+docker compose ps
+```
 
 ### Cada vez que prendas la computadora
 
@@ -27,15 +38,28 @@ No hace falta volver a cargar los datos de ejemplo: permanecen guardados en el v
 
 Para detener la base sin borrar los datos:
 
+```bash
+docker compose down
+```
+
 ```powershell
 docker compose down
 ```
 
-También podés dejar Docker Desktop y el contenedor encendidos al cerrar el proyecto. Si detenés la base con `docker compose down`, la próxima vez `docker compose up -d` la vuelve a iniciar con los mismos datos. No uses `docker compose down -v` salvo que quieras borrar también el volumen y todos los datos guardados.
+También podés dejar Docker Desktop y los contenedores encendidos al cerrar el proyecto. Si detenés los servicios con `docker compose down`, la próxima vez `docker compose up -d` los vuelve a iniciar con los mismos datos. **No ejecutes `docker compose down -v`: borraría los volúmenes y los datos de PostgreSQL y LDAP.**
 
 ## Iniciar el backend y crear las tablas
 
-En una terminal, desde la raíz del repositorio:
+En una terminal Bash, desde la raíz del repositorio:
+
+```bash
+export DB_USERNAME=admin
+export DB_PASSWORD=admin
+export JAVA_TOOL_OPTIONS="-Duser.timezone=UTC"
+./mvnw spring-boot:run
+```
+
+En PowerShell, desde la raíz del repositorio:
 
 ```powershell
 $env:DB_USERNAME="admin"
@@ -48,7 +72,14 @@ La aplicación usa Hibernate con `ddl-auto=update`; al iniciar correctamente, cr
 
 ## Cargar los datos de ejemplo
 
-**La carga de datos de ejemplo se hace una sola vez por base nueva; no se repite al prender la computadora.** Después de que el backend haya iniciado correctamente al menos una vez y creado las tablas, abrí otra terminal PowerShell en la raíz y ejecutá:
+**La carga de datos de ejemplo se hace una sola vez por base nueva; no se repite al prender la computadora.** Después de que el backend haya iniciado correctamente al menos una vez y creado las tablas, abrí otra terminal en la raíz y ejecutá el bloque Bash o PowerShell que corresponda:
+
+```bash
+container_id="$(docker compose ps -q postgres)"
+docker cp ./inicializar_db_postgres.txt "$container_id:/tmp/inicializar_db_postgres.txt"
+docker compose exec -T postgres psql -U admin -d gestion_evaluaciones \
+  -v ON_ERROR_STOP=1 -f /tmp/inicializar_db_postgres.txt
+```
 
 ```powershell
 $containerId = docker compose ps -q postgres
@@ -56,11 +87,19 @@ docker cp .\inicializar_db_postgres.txt "${containerId}:/tmp/inicializar_db_post
 docker compose exec -T postgres psql -U admin -d gestion_evaluaciones -v ON_ERROR_STOP=1 -f /tmp/inicializar_db_postgres.txt
 ```
 
-El archivo inserta datos de demostración, las evaluaciones asociadas a sus puestos y el fixture del CU026 (`T0260001`). Los cuestionarios se asocian a una evaluación (`id_evaluacion`), y la evaluación identifica el puesto y su número. No crea ni elimina tablas. Puede volver a ejecutarse si necesitás restaurar los datos de prueba; el fixture CU026 se reinicia para poder repetir el flujo. Para ejecutar solo ese fixture, existe `src/main/resources/db/manual/prueba_cu026.sql`; se carga de la misma manera, reemplazando `inicializar_db_postgres.txt` por `prueba_cu026.sql` en los comandos.
+El archivo inserta datos de demostración, las evaluaciones asociadas a sus puestos y el fixture del CU-026 (`T0260001`). Los cuestionarios se asocian a una evaluación (`id_evaluacion`), y la evaluación identifica el puesto y su número. No crea ni elimina tablas. Puede volver a ejecutarse si necesitás restaurar los datos de prueba; el fixture CU-026 se reinicia para poder repetir el flujo. Para ejecutar solo ese fixture, existe `src/main/resources/db/manual/prueba_cu026.sql`; se carga de la misma manera, reemplazando `inicializar_db_postgres.txt` por `prueba_cu026.sql` en los comandos.
 
 ## Iniciar el frontend
 
-En otra terminal:
+En otra terminal Bash:
+
+```bash
+cd frontend/my-app
+npm install
+npm run dev
+```
+
+En PowerShell:
 
 ```powershell
 cd frontend\my-app
@@ -70,10 +109,21 @@ npm.cmd run dev
 
 `npm install` se ejecuta la primera vez, o cuando cambian las dependencias del frontend. En los siguientes inicios, basta con `cd frontend\my-app` y `npm.cmd run dev`.
 
+El frontend está en `localhost:3000` y el backend en `localhost:8080`. Next.js reenvía las llamadas de `/_backend/*` a `/api/*` del backend; el destino se puede cambiar con `BACKEND_URL` (por defecto, `http://localhost:8080`). El navegador usa la cookie de sesión y no necesita CORS con credenciales.
+
 ## Direcciones de la aplicación
 
-- Evaluaciones: http://localhost:3000/api/evaluar
+- Acceso y selección de perfil: http://localhost:3000/
+- Menú del consultor: http://localhost:3000/menu
+- Puestos (consultor): http://localhost:3000/api/puestos
 - Factores: http://localhost:3000/api/factores
-- Preguntas: http://localhost:3000/api/preguntas
-- Orden de mérito: http://localhost:3000/api/orden-merito
-- Completar cuestionario: http://localhost:3000/api/cuestionario/instrucciones?clave=T0260001
+- Preguntas (consultor): http://localhost:3000/api/preguntas
+- Evaluar candidatos (consultor): http://localhost:3000/api/evaluar
+- Orden de mérito (consultor): http://localhost:3000/api/orden-merito
+- Instrucciones y respuesta del cuestionario (candidato): ingresá desde el acceso; las pantallas no reciben ni muestran la clave en la URL.
+
+
+### Credenciales para pruebas manuales
+
+- **Consultor (LDAP):** usuario `JPEREZ`, contraseña `Clave123`.
+- **Candidato (fixture CU-026):** tipo de documento `DNI`, número `99002601`, clave del cuestionario `T0260001`.

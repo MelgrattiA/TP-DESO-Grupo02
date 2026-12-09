@@ -11,6 +11,7 @@ import {
   obtenerOpcionesRespuesta,
   restaurarPregunta,
 } from "../../../../lib/preguntasApi";
+import SessionGuard from "../../../../components/SessionGuard";
 
 const SUMA_REQUERIDA_CENTAVOS = 1000n;
 
@@ -141,7 +142,7 @@ function validarFormulario(formulario, items, ponderaciones) {
   return errores;
 }
 
-export default function AltaPreguntaPage() {
+function AltaPreguntaPageContent() {
   const router = useRouter();
   const [formulario, setFormulario] = useState(FORMULARIO_INICIAL);
   const [competencias, setCompetencias] = useState([]);
@@ -1015,5 +1016,13 @@ export default function AltaPreguntaPage() {
         </div>
       )}
     </main>
+  );
+}
+
+export default function AltaPreguntaPage() {
+  return (
+    <SessionGuard rolRequerido="CONSULTOR">
+      <AltaPreguntaPageContent />
+    </SessionGuard>
   );
 }

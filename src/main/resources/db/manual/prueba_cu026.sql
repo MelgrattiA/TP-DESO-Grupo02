@@ -1,9 +1,7 @@
 -- Datos de prueba para recorrer CU026 de punta a punta.
 -- Ejecutar después de iniciar Spring Boot al menos una vez, para que Hibernate cree
--- las tablas. La clave del cuestionario queda fija para poder abrirla desde el front.
---
--- URL local:
--- http://localhost:3000/api/cuestionario/instrucciones?clave=T0260001
+-- las tablas. La clave del cuestionario queda fija para repetir el login del candidato
+-- desde la pantalla inicial del frontend.
 --
 -- El fixture usa dos factores con dos preguntas cada uno. Con la configuración
 -- inicial de dos preguntas por bloque, se generan dos bloques y se puede probar

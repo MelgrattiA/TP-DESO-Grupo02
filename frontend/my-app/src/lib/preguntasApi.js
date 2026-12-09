@@ -1,4 +1,6 @@
-const API_BASE = "http://localhost:8080/api/preguntas";
+import { backendFetch } from "./backendApi";
+
+const API_BASE = "/preguntas";
 
 export class PreguntasApiError extends Error {
   constructor(status, payload) {
@@ -10,23 +12,14 @@ export class PreguntasApiError extends Error {
 }
 
 async function solicitar(ruta, opciones = {}) {
-  const respuesta = await fetch(`${API_BASE}${ruta}`, opciones);
-  const texto = await respuesta.text();
-  let cuerpo = texto;
-
-  if (texto) {
-    try {
-      cuerpo = JSON.parse(texto);
-    } catch {
-      cuerpo = texto;
-    }
+  try {
+    return await backendFetch(`${API_BASE}${ruta}`, opciones);
+  } catch (error) {
+    throw new PreguntasApiError(
+      error.status,
+      error.payload,
+    );
   }
-
-  if (!respuesta.ok) {
-    throw new PreguntasApiError(respuesta.status, cuerpo);
-  }
-
-  return cuerpo;
 }
 
 export function obtenerCompetencias(signal) {

@@ -1,9 +1,11 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
+import { backendFetch } from "../../../../lib/backendApi";
+import SessionGuard from "../../../../components/SessionGuard";
 
-const API_BASE = "http://localhost:8080/api/cuestionarios";
+const API_BASE = "/cuestionarios/actual";
 
 const ESTADOS_PANTALLA = {
   NORMAL: "normal",
@@ -36,6 +38,14 @@ function AvatarPlaceholder() {
         <path d="M4 20c0-4 3.6-7 8-7s8 3 8 7" />
       </svg>
     </div>
+  );
+}
+
+export default function InstruccionesPage() {
+  return (
+    <SessionGuard rolRequerido="CANDIDATO">
+      <InstruccionesCuestionarioPage />
+    </SessionGuard>
   );
 }
 
@@ -85,52 +95,24 @@ function TablaParametros({ configuracion }) {
   );
 }
 
-export default function InstruccionesCuestionarioPage() {
+function InstruccionesCuestionarioPage() {
   const router = useRouter();
-  const searchParams = useSearchParams();
   const [estadoPantalla, setEstadoPantalla] = useState(ESTADOS_PANTALLA.NORMAL);
   const [mensajeEstado, setMensajeEstado] = useState("");
   const [instrucciones, setInstrucciones] = useState("");
   const [configuracion, setConfiguracion] = useState(null);
   const [cargandoEstado, setCargandoEstado] = useState(true);
   const [iniciando, setIniciando] = useState(false);
-  const [claveIngresada, setClaveIngresada] = useState("");
-
-  const clave = useMemo(() => {
-    const valor = (searchParams.get("clave") || "").trim();
-    return valor;
-  }, [searchParams]);
-
-  const consultarCuestionario = (event) => {
-    event.preventDefault();
-    const claveAConsultar = (clave || claveIngresada).trim();
-    if (claveAConsultar) {
-      router.push(
-        `/api/cuestionario/instrucciones?clave=${encodeURIComponent(claveAConsultar)}`
-      );
-    }
-  };
 
   const handleAceptar = async () => {
-    if (!clave) {
-      setMensajeEstado("Falta la clave del cuestionario.");
-      return;
-    }
-
     try {
       setIniciando(true);
-      const response = await fetch(
-        `${API_BASE}/${encodeURIComponent(clave)}/iniciar`,
+      await backendFetch(
+        `${API_BASE}/iniciar`,
         { method: "POST" }
       );
-      const payload = await response.json();
-      if (!response.ok) {
-        throw new Error(payload?.detail || "No se pudo iniciar el cuestionario.");
-      }
 
-      router.push(
-        `/api/cuestionario/responder?clave=${encodeURIComponent(clave)}`
-      );
+      router.push("/api/cuestionario/responder");
     } catch (error) {
       setMensajeEstado(error.message || "No se pudo iniciar el cuestionario.");
     } finally {
@@ -138,37 +120,24 @@ export default function InstruccionesCuestionarioPage() {
     }
   };
 
+  const cancelarYSalir = async () => {
+    try {
+      await backendFetch("/auth/logout", { method: "POST" });
+      router.replace("/");
+    } catch (error) {
+      setMensajeEstado(error?.message || "No se pudo cerrar la sesión.");
+    }
+  };
+
   useEffect(() => {
     let cancelado = false;
 
     const cargarEstado = async () => {
-      // Sin una clave no se puede consultar el cuestionario en el backend.
-      if (!clave) {
-        setEstadoPantalla("sin-clave");
-        setMensajeEstado("Ingresá la clave que recibiste para tu cuestionario.");
-        setInstrucciones("");
-        setConfiguracion(null);
-        setCargandoEstado(false);
-        return;
-      }
-
       try {
         setCargandoEstado(true);
-        const response = await fetch(
-          `${API_BASE}/${encodeURIComponent(clave)}/instrucciones`
+        const payload = await backendFetch(
+          `${API_BASE}/instrucciones`
         );
-
-        let payload = null;
-        try {
-          payload = await response.json();
-        } catch {
-          payload = null;
-        }
-
-        if (!response.ok) {
-          const detalle = payload?.detail || "No se pudo validar el estado del cuestionario.";
-          throw new Error(detalle);
-        }
 
         const estadoBackend = (payload?.estadoPantalla || "").trim();
         if (!estadoBackend) {
@@ -198,7 +167,7 @@ export default function InstruccionesCuestionarioPage() {
     return () => {
       cancelado = true;
     };
-  }, [clave]);
+  }, []);
 
   return (
     <div className="min-h-screen bg-white text-black flex flex-col p-6 md:p-10">
@@ -237,14 +206,14 @@ export default function InstruccionesCuestionarioPage() {
             <button
               type="button"
               onClick={handleAceptar}
-              disabled={iniciando || !clave}
+              disabled={iniciando}
               className="cursor-pointer rounded bg-black px-5 py-2 text-2xl font-medium leading-none text-white transition hover:bg-gray-800 disabled:cursor-not-allowed disabled:opacity-50 md:text-3xl"
             >
               {iniciando ? "Iniciando..." : "Aceptar"}
             </button>
             <button
               type="button"
-              onClick={() => router.push("/")}
+              onClick={cancelarYSalir}
               className="cursor-pointer rounded bg-black px-5 py-2 text-2xl font-medium leading-none text-white transition hover:bg-gray-800 md:text-3xl"
             >
               Cancelar
@@ -259,32 +228,6 @@ export default function InstruccionesCuestionarioPage() {
           </div>
         )}
 
-        <form
-          onSubmit={consultarCuestionario}
-          className="mt-auto flex w-full justify-end pt-12"
-        >
-          <div className="w-full max-w-[260px]">
-            <label className="block text-sm font-medium">
-              Clave del cuestionario
-              <input
-                type="text"
-                value={clave || claveIngresada}
-                onChange={(event) => setClaveIngresada(event.target.value)}
-                readOnly={Boolean(clave)}
-                className="mt-1 w-full border-b border-gray-400 px-3 py-2 font-normal outline-none focus:border-black"
-                required
-              />
-            </label>
-            {!clave && (
-              <button
-                type="submit"
-                className="mt-2 rounded bg-black px-4 py-1.5 text-sm text-white hover:bg-gray-800"
-              >
-                Consultar
-              </button>
-            )}
-          </div>
-        </form>
       </main>
     </div>
   );
