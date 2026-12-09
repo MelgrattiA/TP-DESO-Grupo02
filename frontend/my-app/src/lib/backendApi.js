@@ -46,7 +46,7 @@ export async function backendFetch(ruta, opciones = {}) {
   let csrfToken;
 
   if (!["GET", "HEAD", "OPTIONS", "TRACE"].includes(method)) {
-    const csrfResponse = await fetch(`${BACKEND_PREFIX}/api/auth/csrf`, {
+    const csrfResponse = await fetch(`${BACKEND_PREFIX}/auth/csrf`, {
       credentials: "same-origin",
     });
     const csrfPayload = await leerCuerpo(csrfResponse);
