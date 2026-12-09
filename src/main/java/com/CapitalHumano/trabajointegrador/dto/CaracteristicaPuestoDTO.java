@@ -1,0 +1,13 @@
+package com.CapitalHumano.trabajointegrador.dto;
+
+import java.math.BigDecimal;
+
+import lombok.AllArgsConstructor;
+import lombok.Getter;
+
+@Getter
+@AllArgsConstructor
+public class CaracteristicaPuestoDTO {
+    private String codigo;
+    private BigDecimal ponderacion;
+}
