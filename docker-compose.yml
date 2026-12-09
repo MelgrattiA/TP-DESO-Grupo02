@@ -16,7 +16,22 @@ services:
       interval: 5s
       timeout: 5s
       retries: 10
-
+  ldap:
+    image: osixia/openldap:1.5.0
+    environment:
+      LDAP_ORGANISATION: "Capital Humano"
+      LDAP_DOMAIN: "capitalhumano.com.ar"
+      LDAP_ADMIN_PASSWORD: "admin123"
+    ports:
+      - "1389:389"
+    volumes:
+      - ./ldap:/container/service/slapd/assets/config/bootstrap/ldif/custom
+      - ldap-data:/var/lib/ldap
+      - ldap-config:/etc/ldap/slapd.d
+    command: --copy-service
 volumes:
   postgres-data:
     name: tpimplementacion-cuestionario-postgres-data
+
+  ldap-data:
+  ldap-config:

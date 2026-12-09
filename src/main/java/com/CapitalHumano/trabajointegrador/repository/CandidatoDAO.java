@@ -27,5 +27,7 @@ public interface CandidatoDAO extends JpaRepository <Candidato, Integer> {
 );
 
     List<Candidato> findByNroCandidatoInAndEliminadoFalse(List<Integer> listaNroCandidato);
+
+    Candidato findBytipoDocumentoAndNroDocumentoAndEliminadoFalse(String tipoDocumento, Integer nroDocumento);
     
 } 

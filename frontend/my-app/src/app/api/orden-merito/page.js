@@ -4,12 +4,13 @@ import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   aplicarPegadoMayusculas,
-  extraerMensajeError,
   formatearFechaHora,
   normalizarMayusculas,
 } from "./ordenMeritoUtils";
+import { backendFetch } from "../../../lib/backendApi";
+import SessionGuard from "../../../components/SessionGuard";
 
-const API_BASE = "http://localhost:8080/api/orden-merito";
+const API_BASE = "/orden-merito";
 
 function AvatarPlaceholder() {
   return (
@@ -225,7 +226,7 @@ function TablaCandidatosSinCompletar({ sinCompletarPorEstado }) {
   );
 }
 
-export default function OrdenMeritoPage() {
+function OrdenMeritoPageContent() {
   const router = useRouter();
 
   // Control de vista: "busqueda" | "reporte"
@@ -367,19 +368,16 @@ export default function OrdenMeritoPage() {
 
     try {
       setCargando(true);
-      const res = await fetch(`${API_BASE}/puestos?${params.toString()}`);
-
-      if (!res.ok) {
-        const msg = await extraerMensajeError(res);
-        setMensajeError(msg);
-        return;
-      }
-
-      const data = await res.json();
+      const data = await backendFetch(
+        `${API_BASE}/puestos?${params.toString()}`
+      );
       setPuestos(data);
       setBusquedaRealizada(true);
-    } catch {
-      setMensajeError("No se pudo conectar con el servidor backend.");
+    } catch (error) {
+      setMensajeError(
+        error?.message ||
+        "No se pudo conectar con el servidor backend."
+      );
     } finally {
       setCargando(false);
     }
@@ -400,17 +398,9 @@ export default function OrdenMeritoPage() {
 
     try {
       setCargando(true);
-      const res = await fetch(
+      const evaluaciones = await backendFetch(
         `${API_BASE}/puestos/${encodeURIComponent(puesto.codigo)}/evaluaciones`
       );
-
-      if (!res.ok) {
-        const msg = await extraerMensajeError(res);
-        setMensajeError(msg);
-        return;
-      }
-
-      const evaluaciones = await res.json();
       if (!Array.isArray(evaluaciones)) {
         setMensajeError("El servidor devolvió una lista de evaluaciones inválida.");
         return;
@@ -426,8 +416,11 @@ export default function OrdenMeritoPage() {
       setSeleccionarTodas(false);
       setMensajeErrorSelector("");
       setSelectorEvaluacionAbierto(true);
-    } catch {
-      setMensajeError("No se pudo conectar con el servidor backend.");
+    } catch (error) {
+      setMensajeError(
+        error?.message ||
+        "No se pudo conectar con el servidor backend."
+      );
     } finally {
       setCargando(false);
     }
@@ -473,22 +466,17 @@ export default function OrdenMeritoPage() {
       const url = `${API_BASE}/puestos/${encodeURIComponent(
         puestoParaReporte.codigo
       )}/reporte${query ? `?${query}` : ""}`;
-      const res = await fetch(url);
-
-      if (!res.ok) {
-        const msg = await extraerMensajeError(res);
-        setMensajeErrorSelector(msg);
-        return;
-      }
-
-      const data = await res.json();
+      const data = await backendFetch(url);
       setPuestoSeleccionado(puestoParaReporte);
       setReporte(data);
       setVista("reporte");
       setSelectorEvaluacionAbierto(false);
       setPuestoParaReporte(null);
-    } catch {
-      setMensajeErrorSelector("No se pudo conectar con el servidor backend.");
+    } catch (error) {
+      setMensajeErrorSelector(
+        error?.message ||
+        "No se pudo conectar con el servidor backend."
+      );
     } finally {
       setCargando(false);
     }
@@ -501,7 +489,7 @@ export default function OrdenMeritoPage() {
       setReporte(null);
       setPuestoSeleccionado(null);
     } else {
-      router.push("/");
+      router.push("/menu");
     }
   };
 
@@ -846,5 +834,13 @@ export default function OrdenMeritoPage() {
         </div>
       )}
     </div>
+  );
+}
+
+export default function OrdenMeritoPage() {
+  return (
+    <SessionGuard rolRequerido="CONSULTOR">
+      <OrdenMeritoPageContent />
+    </SessionGuard>
   );
 }
