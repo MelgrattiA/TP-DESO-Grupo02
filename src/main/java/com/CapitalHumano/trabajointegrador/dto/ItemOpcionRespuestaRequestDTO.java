@@ -2,6 +2,7 @@ package com.CapitalHumano.trabajointegrador.dto;
 
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
@@ -17,5 +18,6 @@ public class ItemOpcionRespuestaRequestDTO {
     private Integer ordenVisualizacion;
 
     @NotBlank(message = "La descripción de la opción es obligatoria")
+    @Size(max = 255, message = "La descripción de la opción no puede superar los 255 caracteres")
     private String descripcion;
 }

@@ -48,6 +48,7 @@ public class SecurityConfig {
                         "/api/puestos/**",
                         "/api/competencias/**",
                         "/api/preguntas/**",
+                        "/api/OpcionRespuesta/**",
                         "/api/evaluar/**",
                         "/api/orden-merito/**")
                     .hasRole("CONSULTOR")
