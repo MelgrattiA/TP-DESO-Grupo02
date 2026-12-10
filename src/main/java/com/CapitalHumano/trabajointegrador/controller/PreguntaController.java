@@ -21,6 +21,7 @@ import com.CapitalHumano.trabajointegrador.dto.ItemOpcionCatalogoDTO;
 import com.CapitalHumano.trabajointegrador.dto.OpcionRespuestaCatalogoDTO;
 import com.CapitalHumano.trabajointegrador.dto.PreguntaCreadaDTO;
 import com.CapitalHumano.trabajointegrador.dto.PreguntaDTO;
+import com.CapitalHumano.trabajointegrador.dto.PreguntaIAEntradaDTO;
 import com.CapitalHumano.trabajointegrador.service.GestorPregunta;
 
 import jakarta.validation.Valid;
@@ -84,5 +85,18 @@ public class PreguntaController {
             @PathVariable Long idOpcionRespuesta) {
         return ResponseEntity.ok(
                 gestorPregunta.listarItemsDisponibles(idOpcionRespuesta));
+    }
+
+    //Devuelve la todos los campos generados por la ia y los cargados para su creación
+    @PostMapping("/generar-ia")
+    public ResponseEntity<?> generarPreguntaIA(@RequestBody(required = false) PreguntaIAEntradaDTO dto){
+        try {
+            CrearPreguntaRequest resultado = gestorPregunta.generarPreguntaIA(dto);
+            return ResponseEntity.ok(resultado);
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.badRequest().body(e.getMessage());
+        } catch (RuntimeException e){
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(e.getMessage());
+        }
     }
 }
