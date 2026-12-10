@@ -3,8 +3,13 @@ import { backendFetch } from "./backendApi";
 const API_BASE = "/preguntas";
 
 export class PreguntasApiError extends Error {
-  constructor(status, payload) {
-    super(payload?.detail || payload?.mensaje || `Error HTTP ${status}`);
+  constructor(status, payload, detail) {
+    super(
+      detail ||
+        payload?.detail ||
+        payload?.mensaje ||
+        (typeof payload === "string" ? payload : `Error HTTP ${status}`),
+    );
     this.name = "PreguntasApiError";
     this.status = status;
     this.payload = payload;
@@ -18,6 +23,7 @@ async function solicitar(ruta, opciones = {}) {
     throw new PreguntasApiError(
       error.status,
       error.payload,
+      error.message,
     );
   }
 }
@@ -46,6 +52,14 @@ export function obtenerItems(idOpcionRespuesta, signal) {
 
 export function crearPregunta(solicitud) {
   return solicitar("", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(solicitud),
+  });
+}
+
+export function generarPreguntaIA(solicitud) {
+  return solicitar("/generar-ia", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(solicitud),

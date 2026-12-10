@@ -8,6 +8,8 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import com.CapitalHumano.trabajointegrador.dto.CrearPreguntaRequest;
 import com.CapitalHumano.trabajointegrador.dto.PonderacionItemRequest;
@@ -24,6 +26,8 @@ import tools.jackson.databind.ObjectMapper;
 @Component
 @RequiredArgsConstructor
 public class GeminiAdapter implements AsistenteIA {
+
+    private static final Logger LOGGER = LoggerFactory.getLogger(GeminiAdapter.class);
 
     private final ItemOpcionDAO itemOpcionDAO;
 
@@ -140,6 +144,7 @@ public class GeminiAdapter implements AsistenteIA {
 
 
         } catch (Exception e){
+            LOGGER.error("Error al comunicarse con el servicio de IA", e);
             throw new RuntimeException("Ocurrió un error al comunicarse con el servicio de IA. Intente nuevamente más tarde", e);
         }
 
