@@ -10,6 +10,10 @@ import com.CapitalHumano.trabajointegrador.entity.OpcionRespuesta;
 public interface OpcionRespuestaDAO
         extends JpaRepository<OpcionRespuesta, Long> {
 
+    List<OpcionRespuesta> findByNombreIgnoreCaseAndEliminadoTrue(String nombre);
+
+    List<OpcionRespuesta> findByNombreIgnoreCaseAndEliminadoFalse(String nombre);
+
     List<OpcionRespuesta> findByEliminadoFalseOrderByIdOpcionRespuestaAsc();
 
     List<OpcionRespuesta> findByNombreContainingIgnoreCaseAndEliminadoFalseOrderByIdOpcionRespuestaAsc(String nombre);
