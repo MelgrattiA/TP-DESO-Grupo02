@@ -62,7 +62,9 @@ public class GestorOpcionRespuesta
 
         for(int i=0; i < cantidadOpciones; i++)
         {
-            descNormalizada = opciones.get(i).getDescripcion().trim().toUpperCase();
+            descNormalizada = opciones.get(i).getDescripcion()
+                    .trim()
+                    .toUpperCase();
 
             if(!descripciones.add(descNormalizada))
                 throw new IllegalArgumentException("Las descripciones de las opciones no pueden repetirse.");
@@ -77,8 +79,10 @@ public class GestorOpcionRespuesta
       
         //si pasa el filtro de validaciones, se guardan la opción de respuesta y sus ítems
         OpcionRespuesta opcionRespuesta = new OpcionRespuesta();
-        opcionRespuesta.setNombre(opcionNueva.getNombre().trim().toUpperCase());
-        opcionRespuesta.setDescripcion(opcionNueva.getDescripcion().trim().toUpperCase());
+        opcionRespuesta.setNombre(
+                opcionNueva.getNombre().trim().toUpperCase());
+        opcionRespuesta.setDescripcion(
+                opcionNueva.getDescripcion().trim().toUpperCase());
         opcionRespuesta.setEliminado(false);
 
 
@@ -92,7 +96,9 @@ public class GestorOpcionRespuesta
             
             itemOpcion.setOrdenVisualizacion(opciones.get(i).getOrdenVisualizacion());
             
-            itemOpcion.setDescripcion(opciones.get(i).getDescripcion().trim().toUpperCase());
+            itemOpcion.setDescripcion(opciones.get(i).getDescripcion()
+                    .trim()
+                    .toUpperCase());
             
             itemOpcionDAO.save(itemOpcion);
         }
