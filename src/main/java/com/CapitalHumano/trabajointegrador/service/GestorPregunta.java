@@ -17,6 +17,7 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.CapitalHumano.trabajointegrador.adapter.AsistenteIA;
 import com.CapitalHumano.trabajointegrador.dto.CandidatoRestauracionPreguntaDTO;
 import com.CapitalHumano.trabajointegrador.dto.ConflictoPreguntaDTO;
 import com.CapitalHumano.trabajointegrador.dto.CompetenciaCatalogoDTO;
@@ -29,6 +30,7 @@ import com.CapitalHumano.trabajointegrador.dto.PonderacionItemResponseDTO;
 import com.CapitalHumano.trabajointegrador.dto.PreguntaCreadaDTO;
 import com.CapitalHumano.trabajointegrador.dto.PreguntaDTO;
 import com.CapitalHumano.trabajointegrador.dto.PreguntaEliminadaRestaurableDTO;
+import com.CapitalHumano.trabajointegrador.dto.PreguntaIAEntradaDTO;
 import com.CapitalHumano.trabajointegrador.entity.Competencia;
 import com.CapitalHumano.trabajointegrador.entity.Factor;
 import com.CapitalHumano.trabajointegrador.entity.ItemOpcion;
@@ -63,6 +65,7 @@ public class GestorPregunta {
     private final OpcionRespuestaDAO opcionRespuestaDAO;
     private final ItemOpcionDAO itemOpcionDAO;
     private final PonderacionItemDAO ponderacionItemDAO;
+    private final AsistenteIA asistenteIA;
 
     public List<PreguntaDTO> buscarPreguntas( String competencia, String factor, String pregunta){
         String compFiltro = (competencia == null || competencia.isBlank()) ? null : "%" + competencia.trim().toLowerCase(Locale.ROOT) + "%";
@@ -548,5 +551,31 @@ public class GestorPregunta {
             actual = actual.getCause();
         }
         return null;
+    }
+
+    //CU33 generar pregunta con IA
+    @Transactional(readOnly = true)
+    public CrearPreguntaRequest generarPreguntaIA(PreguntaIAEntradaDTO dto){
+        //Validamos las entradas
+        if (dto == null) {
+            throw new IllegalArgumentException("Debe completar todos los datos obligatorios para generar la pregunta");
+        }
+        if(dto.getCodigoCompetencia() == null){
+                throw new IllegalArgumentException("Debe indicar una competencia");
+        }
+        if(dto.getCodigoFactor() == null){
+                throw new IllegalArgumentException("Debe indicar un factor");
+        }
+        if(dto.getIdOpcionRespuesta() == null){
+                throw new IllegalArgumentException("Debe indicar una opción de respuesta");
+        }
+
+        //Buscamos lo que necesitamos mandar al generarPreguntaIA
+        Competencia competencia = competenciaDAO.findById(dto.getCodigoCompetencia()).get();
+        Factor factor = factorDAO.findById(dto.getCodigoFactor()).get();
+        OpcionRespuesta opcionRespuesta = opcionRespuestaDAO.findById(dto.getIdOpcionRespuesta()).get();
+
+        return asistenteIA.generarPreguntaIA(competencia, factor, dto.getDescripcion(), opcionRespuesta);
+
     }
 }

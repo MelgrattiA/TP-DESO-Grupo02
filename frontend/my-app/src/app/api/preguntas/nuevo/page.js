@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 
 import {
   crearPregunta,
+  generarPreguntaIA,
   obtenerCompetencias,
   obtenerFactores,
   obtenerItems,
@@ -20,6 +21,13 @@ const FORMULARIO_INICIAL = {
   codigoFactor: "",
   nombre: "",
   pregunta: "",
+  descripcion: "",
+  idOpcionRespuesta: "",
+};
+
+const FORMULARIO_IA_INICIAL = {
+  codigoCompetencia: "",
+  codigoFactor: "",
   descripcion: "",
   idOpcionRespuesta: "",
 };
@@ -163,10 +171,33 @@ function AltaPreguntaPageContent() {
     useState("");
   const [altaExitosa, setAltaExitosa] = useState(false);
   const [restauracionExitosa, setRestauracionExitosa] = useState(null);
+
+  // Estados de la ventana emergente CU-33 (Generar pregunta con IA)
+  const [modalIAAbierto, setModalIAAbierto] = useState(false);
+  const [formularioIA, setFormularioIA] = useState(FORMULARIO_IA_INICIAL);
+  const [factoresIA, setFactoresIA] = useState([]);
+  const [itemsIA, setItemsIA] = useState([]);
+  const [cargandoFactoresIA, setCargandoFactoresIA] = useState(false);
+  const [cargandoItemsIA, setCargandoItemsIA] = useState(false);
+  const [generandoIA, setGenerandoIA] = useState(false);
+  const [erroresCampoIA, setErroresCampoIA] = useState({});
+  const [errorIA, setErrorIA] = useState("");
+
   const envioEnCurso = useRef(false);
   const restauracionEnCurso = useRef(false);
-  const controladoresDependientes = useRef({ factores: null, items: null });
-  const solicitudesDependientes = useRef({ factores: 0, items: 0 });
+  const generacionIAEnCurso = useRef(false);
+  const controladoresDependientes = useRef({
+    factores: null,
+    items: null,
+    factoresIA: null,
+    itemsIA: null,
+  });
+  const solicitudesDependientes = useRef({
+    factores: 0,
+    items: 0,
+    factoresIA: 0,
+    itemsIA: 0,
+  });
 
   useEffect(() => {
     const controlador = new AbortController();
@@ -219,8 +250,12 @@ function AltaPreguntaPageContent() {
     return () => {
       controladores.factores?.abort();
       controladores.items?.abort();
+      controladores.factoresIA?.abort();
+      controladores.itemsIA?.abort();
       solicitudes.factores += 1;
       solicitudes.items += 1;
+      solicitudes.factoresIA += 1;
+      solicitudes.itemsIA += 1;
     };
   }, []);
 
@@ -301,6 +336,250 @@ function AltaPreguntaPageContent() {
           setCargandoItems(false);
         }
       });
+  };
+
+  // Carga de factores e ítems específica para la ventana emergente de IA
+  const cargarFactoresIA = (codigoCompetencia) => {
+    solicitudesDependientes.current.factoresIA += 1;
+    const numeroSolicitud = solicitudesDependientes.current.factoresIA;
+    controladoresDependientes.current.factoresIA?.abort();
+    controladoresDependientes.current.factoresIA = null;
+    setFactoresIA([]);
+
+    if (!codigoCompetencia) {
+      setCargandoFactoresIA(false);
+      return;
+    }
+
+    const controlador = new AbortController();
+    controladoresDependientes.current.factoresIA = controlador;
+    setCargandoFactoresIA(true);
+
+    obtenerFactores(codigoCompetencia, controlador.signal)
+      .then((datos) => {
+        if (solicitudesDependientes.current.factoresIA === numeroSolicitud) {
+          setFactoresIA(datos);
+        }
+      })
+      .catch((error) => {
+        if (
+          solicitudesDependientes.current.factoresIA === numeroSolicitud &&
+          error.name !== "AbortError"
+        ) {
+          setErrorIA(
+            `No se pudieron cargar los factores. ${mensajeDeError(error)}`
+          );
+        }
+      })
+      .finally(() => {
+        if (solicitudesDependientes.current.factoresIA === numeroSolicitud) {
+          setCargandoFactoresIA(false);
+        }
+      });
+  };
+
+  const cargarItemsIA = (idOpcionRespuesta) => {
+    solicitudesDependientes.current.itemsIA += 1;
+    const numeroSolicitud = solicitudesDependientes.current.itemsIA;
+    controladoresDependientes.current.itemsIA?.abort();
+    controladoresDependientes.current.itemsIA = null;
+    setItemsIA([]);
+
+    if (!idOpcionRespuesta) {
+      setCargandoItemsIA(false);
+      return;
+    }
+
+    const controlador = new AbortController();
+    controladoresDependientes.current.itemsIA = controlador;
+    setCargandoItemsIA(true);
+
+    obtenerItems(idOpcionRespuesta, controlador.signal)
+      .then((datos) => {
+        if (solicitudesDependientes.current.itemsIA === numeroSolicitud) {
+          setItemsIA(datos);
+        }
+      })
+      .catch((error) => {
+        if (
+          solicitudesDependientes.current.itemsIA === numeroSolicitud &&
+          error.name !== "AbortError"
+        ) {
+          setErrorIA(
+            `No se pudieron cargar los ítems. ${mensajeDeError(error)}`
+          );
+        }
+      })
+      .finally(() => {
+        if (solicitudesDependientes.current.itemsIA === numeroSolicitud) {
+          setCargandoItemsIA(false);
+        }
+      });
+  };
+
+  const abrirModalIA = () => {
+    setErrorIA("");
+    setErroresCampoIA({});
+    setFormularioIA({
+      codigoCompetencia: formulario.codigoCompetencia || "",
+      codigoFactor: formulario.codigoFactor || "",
+      descripcion: formulario.descripcion || "",
+      idOpcionRespuesta: formulario.idOpcionRespuesta || "",
+    });
+
+    if (formulario.codigoCompetencia) {
+      setFactoresIA(factores);
+      if (factores.length === 0) {
+        cargarFactoresIA(formulario.codigoCompetencia);
+      }
+    } else {
+      setFactoresIA([]);
+    }
+
+    if (formulario.idOpcionRespuesta) {
+      setItemsIA(items);
+      if (items.length === 0) {
+        cargarItemsIA(formulario.idOpcionRespuesta);
+      }
+    } else {
+      setItemsIA([]);
+    }
+
+    setModalIAAbierto(true);
+  };
+
+  const cerrarModalIA = () => {
+    if (generandoIA) {
+      return;
+    }
+    controladoresDependientes.current.factoresIA?.abort();
+    controladoresDependientes.current.itemsIA?.abort();
+    setModalIAAbierto(false);
+    setErrorIA("");
+    setErroresCampoIA({});
+  };
+
+  const manejarCambioCompetenciaIA = (evento) => {
+    const codigoCompetencia = evento.target.value;
+    setFormularioIA((actual) => ({
+      ...actual,
+      codigoCompetencia,
+      codigoFactor: "",
+    }));
+    cargarFactoresIA(codigoCompetencia);
+    setErroresCampoIA((actuales) => ({
+      ...actuales,
+      codigoCompetencia: undefined,
+      codigoFactor: undefined,
+    }));
+    setErrorIA("");
+  };
+
+  const manejarCambioOpcionIA = (evento) => {
+    const idOpcionRespuesta = evento.target.value;
+    setFormularioIA((actual) => ({
+      ...actual,
+      idOpcionRespuesta,
+    }));
+    cargarItemsIA(idOpcionRespuesta);
+    setErroresCampoIA((actuales) => ({
+      ...actuales,
+      idOpcionRespuesta: undefined,
+    }));
+    setErrorIA("");
+  };
+
+  const generarConIA = async (evento) => {
+    evento.preventDefault();
+    if (generacionIAEnCurso.current || generandoIA) {
+      return;
+    }
+
+    const errores = {};
+    if (!formularioIA.codigoCompetencia) {
+      errores.codigoCompetencia = "Seleccione una competencia.";
+    }
+    if (!formularioIA.codigoFactor) {
+      errores.codigoFactor = "Seleccione un factor.";
+    }
+    if (!formularioIA.idOpcionRespuesta) {
+      errores.idOpcionRespuesta = "Seleccione una opción de respuesta.";
+    }
+    if (formularioIA.descripcion.trim().length > 500) {
+      errores.descripcion =
+        "La descripción no puede superar los 500 caracteres.";
+    }
+
+    setErroresCampoIA(errores);
+    setErrorIA("");
+    if (Object.keys(errores).length > 0) {
+      return;
+    }
+
+    generacionIAEnCurso.current = true;
+    setGenerandoIA(true);
+
+    const payload = {
+      codigoCompetencia: Number(formularioIA.codigoCompetencia),
+      codigoFactor: Number(formularioIA.codigoFactor),
+      descripcion: formularioIA.descripcion.trim() || null,
+      idOpcionRespuesta: Number(formularioIA.idOpcionRespuesta),
+    };
+
+    try {
+      const propuesta = await generarPreguntaIA(payload);
+
+      // Cancelamos solicitudes pendientes del formulario principal antes de volcar los datos generados
+      solicitudesDependientes.current.factores += 1;
+      solicitudesDependientes.current.items += 1;
+      controladoresDependientes.current.factores?.abort();
+      controladoresDependientes.current.items?.abort();
+      setCargandoFactores(false);
+      setCargandoItems(false);
+
+      setFactores(factoresIA);
+      setItems(itemsIA);
+
+      setFormulario({
+        codigoCompetencia: String(
+          propuesta.codigoCompetencia ?? formularioIA.codigoCompetencia
+        ),
+        codigoFactor: String(
+          propuesta.codigoFactor ?? formularioIA.codigoFactor
+        ),
+        nombre: (propuesta.nombre ?? "").toLocaleUpperCase("es-AR"),
+        pregunta: (propuesta.pregunta ?? "").toLocaleUpperCase("es-AR"),
+        descripcion: (propuesta.descripcion ?? "").toLocaleUpperCase("es-AR"),
+        idOpcionRespuesta: String(
+          propuesta.idOpcionRespuesta ?? formularioIA.idOpcionRespuesta
+        ),
+      });
+
+      const ponderacionesGeneradas = {};
+      for (const item of propuesta.ponderaciones ?? []) {
+        if (item.idItemOpcion != null && item.ponderacion != null) {
+          ponderacionesGeneradas[item.idItemOpcion] = Number(
+            item.ponderacion
+          ).toFixed(2);
+        }
+      }
+      setPonderaciones(ponderacionesGeneradas);
+
+      setErroresCampo({});
+      setMensaje("");
+      setConflicto(null);
+      setCodigoCandidatoSeleccionado("");
+      setModalIAAbierto(false);
+    } catch (error) {
+      setErrorIA(
+        error?.status
+          ? error.message
+          : "No se pudo conectar con el servidor backend."
+      );
+    } finally {
+      generacionIAEnCurso.current = false;
+      setGenerandoIA(false);
+    }
   };
 
   const limpiarConflictoSiCambiaClave = (campo) => {
@@ -937,25 +1216,326 @@ function AltaPreguntaPageContent() {
             )}
           </section>
 
-          <div className="mt-7 flex flex-col-reverse justify-end gap-3 sm:flex-row">
+          {/* Barra inferior con el botón de IA a la izquierda y Cancelar/Aceptar a la derecha */}
+          <div className="mt-8 flex flex-col-reverse items-stretch justify-between gap-4 sm:flex-row sm:items-center">
             <button
               type="button"
-              onClick={() => router.push("/api/preguntas")}
-              disabled={enviando || restaurando}
-              className="rounded bg-black px-7 py-2 text-sm font-medium text-white hover:bg-gray-800 disabled:cursor-not-allowed disabled:opacity-50"
+              onClick={abrirModalIA}
+              disabled={
+                enviando ||
+                restaurando ||
+                cargandoCompetencias ||
+                cargandoOpciones
+              }
+              className="rounded border border-black bg-white px-6 py-2 text-sm font-medium text-black hover:bg-gray-100 disabled:cursor-not-allowed disabled:opacity-50"
             >
-              Cancelar
+              Generar pregunta con IA
             </button>
-            <button
-              type="submit"
-              disabled={bloquearAlta}
-              className="rounded bg-black px-7 py-2 text-sm font-medium text-white hover:bg-gray-800 disabled:cursor-not-allowed disabled:opacity-50"
-            >
-              {enviando ? "Guardando..." : "Aceptar"}
-            </button>
+
+            <div className="flex flex-col-reverse gap-3 sm:flex-row">
+              <button
+                type="button"
+                onClick={() => router.push("/api/preguntas")}
+                disabled={enviando || restaurando}
+                className="rounded bg-black px-7 py-2 text-sm font-medium text-white hover:bg-gray-800 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                Cancelar
+              </button>
+              <button
+                type="submit"
+                disabled={bloquearAlta}
+                className="rounded bg-black px-7 py-2 text-sm font-medium text-white hover:bg-gray-800 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                {enviando ? "Guardando..." : "Aceptar"}
+              </button>
+            </div>
           </div>
         </form>
       </div>
+
+      {/* Ventana emergente CU-33: Generar pregunta con IA */}
+      {modalIAAbierto && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="modal-ia-titulo"
+          className="fixed inset-0 z-20 flex items-center justify-center bg-black/40 p-4 overflow-y-auto"
+        >
+          <section className="my-auto w-full max-w-3xl rounded-lg border border-gray-400 bg-white p-5 text-black shadow-xl sm:p-6">
+            <div className="mb-5 flex items-center justify-between border-b border-gray-400 pb-3">
+              <h2 id="modal-ia-titulo" className="text-xl font-bold">
+                Generar Pregunta con IA
+              </h2>
+              <button
+                type="button"
+                onClick={cerrarModalIA}
+                disabled={generandoIA}
+                aria-label="Cerrar ventana"
+                className="flex h-8 w-8 items-center justify-center border border-gray-500 text-sm text-gray-600 hover:bg-gray-100 disabled:opacity-50"
+              >
+                ✕
+              </button>
+            </div>
+
+            {errorIA && (
+              <div
+                role="alert"
+                className="mb-4 rounded-lg bg-rose-100 px-4 py-3 text-sm text-rose-900"
+              >
+                {errorIA}
+              </div>
+            )}
+
+            <form onSubmit={generarConIA} noValidate>
+              <div className="grid grid-cols-1 gap-x-6 gap-y-4 md:grid-cols-3">
+                {/* Competencia */}
+                <div className="flex flex-col">
+                  <label
+                    htmlFor="ia-codigoCompetencia"
+                    className="mb-1 text-sm font-medium"
+                  >
+                    Competencia <span aria-hidden="true">(*)</span>
+                  </label>
+                  <select
+                    id="ia-codigoCompetencia"
+                    value={formularioIA.codigoCompetencia}
+                    onChange={manejarCambioCompetenciaIA}
+                    disabled={cargandoCompetencias || generandoIA}
+                    aria-invalid={Boolean(erroresCampoIA.codigoCompetencia)}
+                    className="rounded border border-gray-400 bg-white px-3 py-2 text-sm focus:border-black focus:outline-none disabled:bg-gray-100"
+                  >
+                    <option value="">
+                      {cargandoCompetencias
+                        ? "Cargando competencias..."
+                        : "Seleccione una competencia"}
+                    </option>
+                    {competencias.map((competencia) => (
+                      <option
+                        key={competencia.codigo}
+                        value={competencia.codigo}
+                      >
+                        {competencia.nombre}
+                      </option>
+                    ))}
+                  </select>
+                  {erroresCampoIA.codigoCompetencia && (
+                    <p className="mt-1 text-xs text-rose-700">
+                      {erroresCampoIA.codigoCompetencia}
+                    </p>
+                  )}
+                </div>
+
+                {/* Factor */}
+                <div className="flex flex-col">
+                  <label
+                    htmlFor="ia-codigoFactor"
+                    className="mb-1 text-sm font-medium"
+                  >
+                    Factor <span aria-hidden="true">(*)</span>
+                  </label>
+                  <select
+                    id="ia-codigoFactor"
+                    value={formularioIA.codigoFactor}
+                    onChange={(evento) => {
+                      setFormularioIA((actual) => ({
+                        ...actual,
+                        codigoFactor: evento.target.value,
+                      }));
+                      setErroresCampoIA((actuales) => ({
+                        ...actuales,
+                        codigoFactor: undefined,
+                      }));
+                      setErrorIA("");
+                    }}
+                    disabled={
+                      !formularioIA.codigoCompetencia ||
+                      cargandoFactoresIA ||
+                      generandoIA
+                    }
+                    aria-invalid={Boolean(erroresCampoIA.codigoFactor)}
+                    className="rounded border border-gray-400 bg-white px-3 py-2 text-sm focus:border-black focus:outline-none disabled:bg-gray-100"
+                  >
+                    <option value="">
+                      {cargandoFactoresIA
+                        ? "Cargando factores..."
+                        : formularioIA.codigoCompetencia
+                          ? "Seleccione un factor"
+                          : "Seleccione primero una competencia"}
+                    </option>
+                    {factoresIA.map((factor) => (
+                      <option key={factor.codigo} value={factor.codigo}>
+                        {factor.nombre}
+                      </option>
+                    ))}
+                  </select>
+                  {erroresCampoIA.codigoFactor && (
+                    <p className="mt-1 text-xs text-rose-700">
+                      {erroresCampoIA.codigoFactor}
+                    </p>
+                  )}
+                </div>
+
+                {/* Opción de Respuesta */}
+                <div className="flex flex-col">
+                  <label
+                    htmlFor="ia-idOpcionRespuesta"
+                    className="mb-1 text-sm font-medium"
+                  >
+                    Opción de Respuesta <span aria-hidden="true">(*)</span>
+                  </label>
+                  <select
+                    id="ia-idOpcionRespuesta"
+                    value={formularioIA.idOpcionRespuesta}
+                    onChange={manejarCambioOpcionIA}
+                    disabled={cargandoOpciones || generandoIA}
+                    aria-invalid={Boolean(erroresCampoIA.idOpcionRespuesta)}
+                    className="rounded border border-gray-400 bg-white px-3 py-2 text-sm focus:border-black focus:outline-none disabled:bg-gray-100"
+                  >
+                    <option value="">
+                      {cargandoOpciones
+                        ? "Cargando opciones..."
+                        : "Seleccione una opción"}
+                    </option>
+                    {opcionesRespuesta.map((opcion) => (
+                      <option
+                        key={opcion.idOpcionRespuesta}
+                        value={opcion.idOpcionRespuesta}
+                      >
+                        {opcion.nombre}
+                      </option>
+                    ))}
+                  </select>
+                  {erroresCampoIA.idOpcionRespuesta && (
+                    <p className="mt-1 text-xs text-rose-700">
+                      {erroresCampoIA.idOpcionRespuesta}
+                    </p>
+                  )}
+                </div>
+
+                {/* Descripción */}
+                <div className="flex flex-col md:col-span-3">
+                  <div className="mb-1 flex items-center justify-between">
+                    <label
+                      htmlFor="ia-descripcion"
+                      className="text-sm font-medium"
+                    >
+                      Descripción
+                    </label>
+                    <span className="text-xs text-gray-500">
+                      {formularioIA.descripcion.length}/500
+                    </span>
+                  </div>
+                  <textarea
+                    id="ia-descripcion"
+                    maxLength={500}
+                    rows={3}
+                    value={formularioIA.descripcion}
+                    onChange={(evento) => {
+                      setFormularioIA((actual) => ({
+                        ...actual,
+                        descripcion: evento.target.value,
+                      }));
+                      setErroresCampoIA((actuales) => ({
+                        ...actuales,
+                        descripcion: undefined,
+                      }));
+                      setErrorIA("");
+                    }}
+                    disabled={generandoIA}
+                    placeholder="Opcional (si se deja vacía, la IA generará una automáticamente)"
+                    className="resize-y rounded border border-gray-400 px-3 py-2 text-sm focus:border-black focus:outline-none disabled:bg-gray-100"
+                  />
+                  {erroresCampoIA.descripcion && (
+                    <p className="mt-1 text-xs text-rose-700">
+                      {erroresCampoIA.descripcion}
+                    </p>
+                  )}
+                </div>
+              </div>
+
+              {/* Tabla de Ítems al seleccionar una Opción de Respuesta */}
+              {formularioIA.idOpcionRespuesta && (
+                <section
+                  className="mt-5"
+                  aria-labelledby="titulo-items-ia"
+                >
+                  <h3
+                    id="titulo-items-ia"
+                    className="mb-2 text-sm font-semibold"
+                  >
+                    Ítems
+                  </h3>
+
+                  {cargandoItemsIA ? (
+                    <p className="text-sm text-gray-600">Cargando ítems...</p>
+                  ) : (
+                    <div className="max-h-48 overflow-y-auto rounded border border-gray-400">
+                      <table className="w-full border-collapse text-left text-sm">
+                        <thead className="bg-gray-100">
+                          <tr>
+                            <th
+                              scope="col"
+                              className="w-24 border-b border-r px-3 py-2"
+                            >
+                              Orden
+                            </th>
+                            <th scope="col" className="border-b px-3 py-2">
+                              Descripción
+                            </th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {itemsIA.length === 0 ? (
+                            <tr>
+                              <td
+                                colSpan={2}
+                                className="px-3 py-4 text-center text-gray-600"
+                              >
+                                No hay ítems disponibles para esta opción.
+                              </td>
+                            </tr>
+                          ) : (
+                            itemsIA.map((item) => (
+                              <tr key={item.idItemOpcion}>
+                                <td className="border-b border-r px-3 py-2">
+                                  {item.ordenVisualizacion}
+                                </td>
+                                <td className="border-b px-3 py-2">
+                                  {item.descripcion}
+                                </td>
+                              </tr>
+                            ))
+                          )}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
+                </section>
+              )}
+
+              <div className="mt-6 flex flex-col-reverse justify-end gap-3 sm:flex-row">
+                <button
+                  type="button"
+                  onClick={cerrarModalIA}
+                  disabled={generandoIA}
+                  className="rounded bg-black px-6 py-2 text-sm font-medium text-white hover:bg-gray-800 disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  Cancelar
+                </button>
+                <button
+                  type="submit"
+                  disabled={
+                    generandoIA || cargandoFactoresIA || cargandoItemsIA
+                  }
+                  className="rounded bg-black px-6 py-2 text-sm font-medium text-white hover:bg-gray-800 disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  {generandoIA ? "Generando..." : "Generar"}
+                </button>
+              </div>
+            </form>
+          </section>
+        </div>
+      )}
 
       {altaExitosa && (
         <div
