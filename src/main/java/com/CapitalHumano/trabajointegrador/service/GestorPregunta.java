@@ -2,6 +2,10 @@ package com.CapitalHumano.trabajointegrador.service;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.LocalTime;
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -14,6 +18,7 @@ import java.util.TreeMap;
 
 import org.hibernate.exception.ConstraintViolationException;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -37,6 +42,7 @@ import com.CapitalHumano.trabajointegrador.entity.ItemOpcion;
 import com.CapitalHumano.trabajointegrador.entity.OpcionRespuesta;
 import com.CapitalHumano.trabajointegrador.entity.PonderacionItem;
 import com.CapitalHumano.trabajointegrador.entity.Pregunta;
+import com.CapitalHumano.trabajointegrador.entity.RegistroEliminacion;
 import com.CapitalHumano.trabajointegrador.exception.PreguntaConflictoException;
 import com.CapitalHumano.trabajointegrador.exception.PreguntaNoEncontradaException;
 import com.CapitalHumano.trabajointegrador.exception.RecursoCatalogoNoEncontradoException;
@@ -46,6 +52,7 @@ import com.CapitalHumano.trabajointegrador.repository.ItemOpcionDAO;
 import com.CapitalHumano.trabajointegrador.repository.OpcionRespuestaDAO;
 import com.CapitalHumano.trabajointegrador.repository.PonderacionItemDAO;
 import com.CapitalHumano.trabajointegrador.repository.PreguntaDAO;
+import com.CapitalHumano.trabajointegrador.repository.RegistroEliminacionDAO;
 import com.CapitalHumano.trabajointegrador.util.NormalizadorLiteralesPregunta;
 
 import lombok.RequiredArgsConstructor;
@@ -66,6 +73,7 @@ public class GestorPregunta {
     private final ItemOpcionDAO itemOpcionDAO;
     private final PonderacionItemDAO ponderacionItemDAO;
     private final AsistenteIA asistenteIA;
+    private final RegistroEliminacionDAO registroEliminacionDao;
 
     public List<PreguntaDTO> buscarPreguntas( String competencia, String factor, String pregunta){
         String compFiltro = (competencia == null || competencia.isBlank()) ? null : "%" + competencia.trim().toLowerCase(Locale.ROOT) + "%";
@@ -577,5 +585,55 @@ public class GestorPregunta {
 
         return asistenteIA.generarPreguntaIA(competencia, factor, dto.getDescripcion(), opcionRespuesta);
 
+    }
+
+
+
+    @Transactional
+    public String eliminarPreguntaLogicamente(PreguntaDTO preguntaAEliminar, Authentication autor) 
+    {
+        if (preguntaAEliminar == null) 
+            throw new IllegalArgumentException("Debe indicar la pregunta a eliminar");
+
+        if(preguntaAEliminar.getCompetencia() == null || preguntaAEliminar.getCompetencia().isBlank())
+                throw new IllegalArgumentException("Debe indicar la competencia de la pregunta a eliminar");
+
+        if(preguntaAEliminar.getFactor() == null || preguntaAEliminar.getFactor().isBlank())
+                throw new IllegalArgumentException("Debe indicar el factor de la pregunta a eliminar");
+
+        if(preguntaAEliminar.getPregunta() == null || preguntaAEliminar.getPregunta().isBlank())
+                throw new IllegalArgumentException("Debe indicar la pregunta a eliminar");
+
+        if(autor == null || autor.getName() == null || autor.getName().isBlank())
+                throw new IllegalArgumentException("Debe estar autenticado para eliminar una pregunta");
+
+        List<Pregunta> preguntas = preguntaDAO.buscarPreguntas(
+                preguntaAEliminar.getCompetencia().trim().toLowerCase(Locale.ROOT),
+                preguntaAEliminar.getFactor().trim().toLowerCase(Locale.ROOT),
+                preguntaAEliminar.getPregunta().trim().toLowerCase(Locale.ROOT));
+
+        if(preguntas.isEmpty())
+            throw new IllegalArgumentException("No se encontró la pregunta a eliminar");
+        
+        if(preguntas.size() > 1)
+            throw new IllegalArgumentException("No se admiten preguntas duplicadas, por favor verifique la pregunta a eliminar");
+
+        Pregunta pregunta = preguntas.get(0); 
+
+        pregunta.setEliminado(true);
+        preguntaDAO.saveAndFlush(pregunta);
+
+        RegistroEliminacion registroAuditoria = new RegistroEliminacion();
+
+        LocalDateTime ahora = LocalDateTime.now();
+        registroAuditoria.setFecha(ahora.toLocalDate());
+        registroAuditoria.setHora(ahora.toLocalTime());
+        registroAuditoria.setNombreUsuario(autor.getName());
+        registroAuditoria.setTipoEntidadEliminada("Pregunta");
+        registroAuditoria.setNombreEntidadEliminada(pregunta.getNombre());
+
+        registroEliminacionDao.saveAndFlush(registroAuditoria);
+
+        return pregunta.getNombre();
     }
 }
