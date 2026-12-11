@@ -7,6 +7,7 @@ import com.CapitalHumano.trabajointegrador.config.PostgreSqlTestConfiguration;
 import com.CapitalHumano.trabajointegrador.dto.ClasificacionCuestionariosDTO;
 import com.CapitalHumano.trabajointegrador.dto.OrdenMeritoDTO;
 import com.CapitalHumano.trabajointegrador.dto.OrdenMeritoIncompletoDTO;
+import com.CapitalHumano.trabajointegrador.dto.PuestoDTO;
 import com.CapitalHumano.trabajointegrador.dto.PuestoOrdenMeritoDTO;
 import com.CapitalHumano.trabajointegrador.dto.ReporteOrdenMeritoDTO;
 import com.CapitalHumano.trabajointegrador.entity.Candidato;
@@ -47,6 +48,9 @@ class GestorOrdenMeritoIntegrationTest {
 
     @Autowired
     private GestorOrdenMerito gestorOrdenMerito;
+
+    @Autowired
+    private GestorPuesto gestorPuesto;
 
     private final Map<String, Evaluacion> evaluacionesPorPuestoYNumero =
             new HashMap<>();
@@ -523,6 +527,13 @@ class GestorOrdenMeritoIntegrationTest {
         assertThat(gestorOrdenMerito.buscarPuestos(null, "ANALI", null))
                 .extracting(PuestoOrdenMeritoDTO::getCodigo)
                 .containsExactly("P-100", "P-200");
+    }
+
+    @Test
+    void buscaPuestosConUnSoloFiltroYParametrosOpcionalesNulos() {
+        assertThat(gestorPuesto.buscarPuestos(null, "ANALI", null))
+                .extracting(PuestoDTO::getCodigo)
+                .containsExactlyInAnyOrder("P-100", "P-200");
     }
 
     @Test

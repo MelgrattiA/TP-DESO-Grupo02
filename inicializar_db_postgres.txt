@@ -95,10 +95,11 @@ INSERT INTO usuario (nombre_usuario, perfil) VALUES
 ON CONFLICT DO NOTHING;
 
 INSERT INTO registro_eliminacion
-    (id_registro_eliminacion, nombre_usuario, fecha, hora)
+    (id_registro_eliminacion, nombre_usuario, fecha, hora,
+     nombre_entidad_eliminada, tipo_entidad_eliminada)
 OVERRIDING SYSTEM VALUE
 VALUES
-    (1, 'usuario_demo', CURRENT_DATE, LOCALTIME)
+    (1, 'usuario_demo', CURRENT_DATE, LOCALTIME, 'PREGUNTA DEMO', 'Pregunta')
 ON CONFLICT DO NOTHING;
 
 INSERT INTO registro_actualizacion_de_estado

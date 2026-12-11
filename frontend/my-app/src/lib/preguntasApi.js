@@ -3,8 +3,13 @@ import { backendFetch } from "./backendApi";
 const API_BASE = "/preguntas";
 
 export class PreguntasApiError extends Error {
-  constructor(status, payload) {
-    super(payload?.detail || payload?.mensaje || `Error HTTP ${status}`);
+  constructor(status, payload, detail) {
+    super(
+      detail ||
+        payload?.detail ||
+        payload?.mensaje ||
+        (typeof payload === "string" ? payload : `Error HTTP ${status}`),
+    );
     this.name = "PreguntasApiError";
     this.status = status;
     this.payload = payload;
@@ -18,6 +23,7 @@ async function solicitar(ruta, opciones = {}) {
     throw new PreguntasApiError(
       error.status,
       error.payload,
+      error.message,
     );
   }
 }
@@ -52,8 +58,36 @@ export function crearPregunta(solicitud) {
   });
 }
 
+export function generarPreguntaIA(solicitud) {
+  return solicitar("/generar-ia", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(solicitud),
+  });
+}
+
 export function restaurarPregunta(codigo) {
   return solicitar(`/${encodeURIComponent(codigo)}/restaurar`, {
     method: "POST",
+  });
+}
+
+export function obtenerDetallePregunta(codigoPregunta, signal) {
+  return solicitar(`/${encodeURIComponent(codigoPregunta)}`, { signal });
+}
+
+export function modificarPregunta(codigoPregunta, solicitud) {
+  return solicitar(`/${encodeURIComponent(codigoPregunta)}`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(solicitud),
+  });
+}
+
+export function eliminarPregunta(preguntaDTO) {
+  return solicitar("/eliminar", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(preguntaDTO),
   });
 }

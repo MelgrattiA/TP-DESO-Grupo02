@@ -29,8 +29,10 @@ class TrabajointegradorApplicationTests {
 			"candidato",
 			"caracteristica_puesto",
 			"competencia",
+			"configuracion_sistema",
 			"cuestionario",
 			"estado_cuestionario",
+			"evaluacion",
 			"factor",
 			"item_opcion",
 			"opcion_respuesta",
@@ -55,19 +57,21 @@ class TrabajointegradorApplicationTests {
 	}
 
 	@Test
-	void metamodelRecognizesSeventeenEntities() {
+	void metamodelRecognizesNineteenEntities() {
 		Set<String> entityNames = entityManager.getMetamodel().getEntities().stream()
 				.map(EntityType::getName)
 				.collect(Collectors.toSet());
 
-		assertThat(entityManager.getMetamodel().getEntities()).hasSize(17);
+		assertThat(entityManager.getMetamodel().getEntities()).hasSize(19);
 		assertThat(entityNames).contains(
 				"Candidato",
 				"Puesto",
 				"EstadoCuestionario",
 				"Competencia",
+				"ConfiguracionSistema",
 				"CaracteristicaPuesto",
 				"Factor",
+				"Evaluacion",
 				"Pregunta",
 				"OpcionRespuesta",
 				"ItemOpcion",
@@ -82,7 +86,7 @@ class TrabajointegradorApplicationTests {
 	}
 
 	@Test
-	void schemaContainsSeventeenTables() {
+	void schemaContainsNineteenTables() {
 		List<String> tables = jdbcTemplate.queryForList(
 				"""
 				SELECT table_name
