@@ -20,4 +20,6 @@ public interface PonderacionItemDAO extends JpaRepository<PonderacionItem, Long>
     @EntityGraph(attributePaths = "itemOpcion")
     List<PonderacionItem> findByPreguntaCodigoIn(
             Collection<Integer> codigosPregunta);
+
+    void deleteAllByPreguntaCodigo(Integer codigoPregunta);
 }

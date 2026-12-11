@@ -6,6 +6,7 @@ import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
@@ -34,6 +35,7 @@ import com.CapitalHumano.trabajointegrador.dto.ItemOpcionCatalogoDTO;
 import com.CapitalHumano.trabajointegrador.dto.OpcionRespuestaCatalogoDTO;
 import com.CapitalHumano.trabajointegrador.dto.PonderacionItemResponseDTO;
 import com.CapitalHumano.trabajointegrador.dto.PreguntaCreadaDTO;
+import com.CapitalHumano.trabajointegrador.dto.PreguntaDetalleDTO;
 import com.CapitalHumano.trabajointegrador.dto.PreguntaDTO;
 import com.CapitalHumano.trabajointegrador.dto.PreguntaEliminadaRestaurableDTO;
 import com.CapitalHumano.trabajointegrador.exception.ApiExceptionHandler;
@@ -77,6 +79,89 @@ class PreguntaControllerTest {
                 .andExpect(jsonPath("$.nombre").value("PREGUNTA"))
                 .andExpect(jsonPath("$.ponderaciones[0].ponderacion")
                         .value(10.00));
+    }
+
+    @Test
+    void obtieneDetalleDePreguntaParaPrecargarEdicion() throws Exception {
+        when(gestorPregunta.obtenerDetallePregunta(41))
+                .thenReturn(new PreguntaDetalleDTO(
+                        41,
+                        3,
+                        "COMPETENCIA",
+                        7,
+                        "FACTOR",
+                        "NOMBRE",
+                        "TEXTO",
+                        "DESCRIPCIÓN",
+                        12L,
+                        "OPCIÓN",
+                        List.of(new PonderacionItemResponseDTO(
+                                18L,
+                                "SI",
+                                1,
+                                new BigDecimal("10.00")))));
+
+        mockMvc.perform(comoConsultor(get("/api/preguntas/41")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.codigo").value(41))
+                .andExpect(jsonPath("$.competencia").value("COMPETENCIA"))
+                .andExpect(jsonPath("$.factor").value("FACTOR"))
+                .andExpect(jsonPath("$.nombre").value("NOMBRE"))
+                .andExpect(jsonPath("$.pregunta").value("TEXTO"))
+                .andExpect(jsonPath("$.descripcion").value("DESCRIPCIÓN"))
+                .andExpect(jsonPath("$.idOpcionRespuesta").value(12))
+                .andExpect(jsonPath("$.nombreOpcionRespuesta").value("OPCIÓN"))
+                .andExpect(jsonPath("$.ponderaciones[0].descripcion").value("SI"))
+                .andExpect(jsonPath("$.ponderaciones[0].ordenVisualizacion")
+                        .value(1));
+    }
+
+    @Test
+    void modificaPreguntaPorCodigoYDevuelve200() throws Exception {
+        when(gestorPregunta.modificarPregunta(any(), org.mockito.ArgumentMatchers.eq(41)))
+                .thenReturn(new PreguntaCreadaDTO(
+                        41,
+                        3,
+                        7,
+                        "NOMBRE MODIFICADO",
+                        "TEXTO MODIFICADO",
+                        null,
+                        12L,
+                        List.of(new PonderacionItemResponseDTO(
+                                18L,
+                                "SI",
+                                1,
+                                new BigDecimal("10.00")))));
+
+        mockMvc.perform(comoConsultor(put("/api/preguntas/41")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(requestValido())))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.codigo").value(41))
+                .andExpect(jsonPath("$.nombre").value("NOMBRE MODIFICADO"));
+
+        verify(gestorPregunta).modificarPregunta(any(), org.mockito.ArgumentMatchers.eq(41));
+    }
+
+    @Test
+    void duplicadoEliminadoDevuelveConflictoSinOfrecerRestauracion()
+            throws Exception {
+        when(gestorPregunta.modificarPregunta(any(), org.mockito.ArgumentMatchers.eq(41)))
+                .thenThrow(new PreguntaConflictoException(
+                        new ConflictoPreguntaDTO(
+                                "PREGUNTA_DUPLICADA_ELIMINADA",
+                                "TEXTO",
+                                "Ya existe una pregunta eliminada coincidente por TEXTO",
+                                null)));
+
+        mockMvc.perform(comoConsultor(put("/api/preguntas/41")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(requestValido())))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.codigo")
+                        .value("PREGUNTA_DUPLICADA_ELIMINADA"))
+                .andExpect(jsonPath("$.campoCoincidencia").value("TEXTO"))
+                .andExpect(jsonPath("$.restauracion").doesNotExist());
     }
 
     @Test

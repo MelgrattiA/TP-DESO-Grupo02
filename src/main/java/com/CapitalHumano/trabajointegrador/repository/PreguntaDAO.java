@@ -16,6 +16,13 @@ import com.CapitalHumano.trabajointegrador.entity.Pregunta;
 @Repository 
 public interface PreguntaDAO extends JpaRepository <Pregunta, Integer> {
 
+    // Carga las relaciones necesarias para mostrar el detalle sin depender de lazy loading.
+    @EntityGraph(attributePaths = {
+            "factor.competencia",
+            "opcionRespuesta"
+    })
+    Optional<Pregunta> findByCodigoAndEliminadoFalse(Integer codigo);
+
     List<Pregunta> findByFactorCodigoAndEliminadoFalse(
             Integer codigoFactor);
 

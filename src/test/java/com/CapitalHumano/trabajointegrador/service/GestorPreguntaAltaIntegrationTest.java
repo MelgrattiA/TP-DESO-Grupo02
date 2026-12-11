@@ -35,7 +35,9 @@ import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import com.CapitalHumano.trabajointegrador.config.PostgreSqlTestConfiguration;
 import com.CapitalHumano.trabajointegrador.dto.CrearPreguntaRequest;
 import com.CapitalHumano.trabajointegrador.dto.PonderacionItemRequest;
+import com.CapitalHumano.trabajointegrador.dto.PonderacionItemResponseDTO;
 import com.CapitalHumano.trabajointegrador.dto.PreguntaCreadaDTO;
+import com.CapitalHumano.trabajointegrador.dto.PreguntaDetalleDTO;
 import com.CapitalHumano.trabajointegrador.entity.Competencia;
 import com.CapitalHumano.trabajointegrador.entity.Factor;
 import com.CapitalHumano.trabajointegrador.entity.ItemOpcion;
@@ -421,6 +423,230 @@ class GestorPreguntaAltaIntegrationTest {
     }
 
     @Test
+    void modificaPreguntaYDevuelveDetalleCompletoConPonderacionesOrdenadas() {
+        Contexto contexto = crearContexto(2);
+        Pregunta original = crearPreguntaExistente(
+                contexto, "NOMBRE ORIGINAL", "TEXTO ORIGINAL", false);
+        CrearPreguntaRequest solicitud = solicitud(
+                contexto,
+                "nombre modificado",
+                "texto modificado",
+                "descripción modificada",
+                valores(contexto, "4.00", "6.00"));
+
+        PreguntaCreadaDTO modificada = gestorPregunta.modificarPregunta(
+                solicitud,
+                original.getCodigo());
+
+        assertThat(modificada.codigo()).isEqualTo(original.getCodigo());
+        assertThat(modificada.nombre()).isEqualTo("NOMBRE MODIFICADO");
+        assertThat(modificada.pregunta()).isEqualTo("TEXTO MODIFICADO");
+        assertThat(modificada.descripcion()).isEqualTo("DESCRIPCIÓN MODIFICADA");
+        assertThat(modificada.ponderaciones())
+                .extracting(PonderacionItemResponseDTO::ordenVisualizacion)
+                .containsExactly(1, 2);
+        assertThat(modificada.ponderaciones())
+                .extracting(PonderacionItemResponseDTO::ponderacion)
+                .containsExactly(new BigDecimal("4.00"), new BigDecimal("6.00"));
+
+        Pregunta persistida = preguntaDAO.findById(original.getCodigo())
+                .orElseThrow();
+        assertThat(persistida.getNombre()).isEqualTo("NOMBRE MODIFICADO");
+        assertThat(persistida.getPregunta()).isEqualTo("TEXTO MODIFICADO");
+        assertThat(persistida.getDescripcion())
+                .isEqualTo("DESCRIPCIÓN MODIFICADA");
+        assertThat(ponderacionItemDAO.findByPreguntaCodigoIn(
+                List.of(original.getCodigo())))
+                .extracting(PonderacionItem::getPonderacion)
+                .containsExactly(new BigDecimal("4.00"), new BigDecimal("6.00"));
+
+        PreguntaDetalleDTO detalle =
+                gestorPregunta.obtenerDetallePregunta(original.getCodigo());
+        assertThat(detalle.competencia())
+                .isEqualTo("COMPETENCIA " + contexto.codigoCompetencia());
+        assertThat(detalle.factor()).isEqualTo("FACTOR " + contexto.codigoFactor());
+        assertThat(detalle.nombreOpcionRespuesta())
+                .isEqualTo("OPCION " + contexto.codigoCompetencia());
+        assertThat(detalle.ponderaciones())
+                .extracting(PonderacionItemResponseDTO::ordenVisualizacion)
+                .containsExactly(1, 2);
+    }
+
+    @Test
+    void modificacionPermiteConservarNombreYTextoDeLaPreguntaActual() {
+        Contexto contexto = crearContexto(1);
+        Pregunta original = crearPreguntaExistente(
+                contexto, "NOMBRE ORIGINAL", "TEXTO ORIGINAL", false);
+        CrearPreguntaRequest solicitud = solicitud(
+                contexto,
+                "NOMBRE ORIGINAL",
+                "TEXTO ORIGINAL",
+                "DESCRIPCION ORIGINAL",
+                valores(contexto, "10.00"));
+
+        PreguntaCreadaDTO modificada = gestorPregunta.modificarPregunta(
+                solicitud,
+                original.getCodigo());
+
+        assertThat(modificada.codigo()).isEqualTo(original.getCodigo());
+        assertThat(modificada.nombre()).isEqualTo("NOMBRE ORIGINAL");
+        assertThat(modificada.pregunta()).isEqualTo("TEXTO ORIGINAL");
+    }
+
+    @Test
+    void modificacionRechazaDuplicadoActivoPorNombreYNoModificaLaPregunta() {
+        Contexto contexto = crearContexto(1);
+        Pregunta original = crearPreguntaExistente(
+                contexto, "NOMBRE ORIGINAL", "TEXTO ORIGINAL", false);
+        crearPreguntaExistente(
+                contexto, "NOMBRE DUPLICADO", "TEXTO DE OTRA PREGUNTA", false);
+        CrearPreguntaRequest solicitud = solicitud(
+                contexto,
+                "NOMBRE DUPLICADO",
+                "TEXTO NUEVO",
+                null,
+                valores(contexto, "10.00"));
+
+        PreguntaConflictoException conflicto =
+                capturarConflictoModificacion(solicitud, original.getCodigo());
+
+        assertThat(conflicto.getConflicto().codigo())
+                .isEqualTo("PREGUNTA_DUPLICADA_ACTIVA");
+        assertThat(conflicto.getConflicto().campoCoincidencia())
+                .isEqualTo("NOMBRE");
+        Pregunta persistida = preguntaDAO.findById(original.getCodigo())
+                .orElseThrow();
+        assertThat(persistida.getNombre()).isEqualTo("NOMBRE ORIGINAL");
+        assertThat(persistida.getPregunta()).isEqualTo("TEXTO ORIGINAL");
+    }
+
+    @Test
+    void modificacionRechazaDuplicadoActivoPorTexto() {
+        Contexto contexto = crearContexto(1);
+        Pregunta original = crearPreguntaExistente(
+                contexto, "NOMBRE ORIGINAL", "TEXTO ORIGINAL", false);
+        crearPreguntaExistente(
+                contexto, "OTRO NOMBRE", "TEXTO DUPLICADO", false);
+        CrearPreguntaRequest solicitud = solicitud(
+                contexto,
+                "NOMBRE NUEVO",
+                "TEXTO DUPLICADO",
+                null,
+                valores(contexto, "10.00"));
+
+        PreguntaConflictoException conflicto =
+                capturarConflictoModificacion(solicitud, original.getCodigo());
+
+        assertThat(conflicto.getConflicto().codigo())
+                .isEqualTo("PREGUNTA_DUPLICADA_ACTIVA");
+        assertThat(conflicto.getConflicto().campoCoincidencia())
+                .isEqualTo("TEXTO");
+    }
+
+    @Test
+    void modificacionInformaDuplicadoEliminadoPorNombreSinRestaurar() {
+        Contexto contexto = crearContexto(1);
+        Pregunta original = crearPreguntaExistente(
+                contexto, "NOMBRE ORIGINAL", "TEXTO ORIGINAL", false);
+        Pregunta eliminada = crearPreguntaExistente(
+                contexto, "NOMBRE ELIMINADO", "TEXTO ELIMINADO", true);
+        CrearPreguntaRequest solicitud = solicitud(
+                contexto,
+                "NOMBRE ELIMINADO",
+                "TEXTO NUEVO",
+                null,
+                valores(contexto, "10.00"));
+
+        PreguntaConflictoException conflicto =
+                capturarConflictoModificacion(solicitud, original.getCodigo());
+
+        assertThat(conflicto.getConflicto().codigo())
+                .isEqualTo("PREGUNTA_DUPLICADA_ELIMINADA");
+        assertThat(conflicto.getConflicto().campoCoincidencia())
+                .isEqualTo("NOMBRE");
+        assertThat(conflicto.getConflicto().mensaje())
+                .contains("no se permite restaurarla");
+        assertThat(conflicto.getConflicto().restauracion()).isNull();
+        assertThat(preguntaDAO.findById(eliminada.getCodigo())
+                .orElseThrow().getEliminado()).isTrue();
+        assertThat(preguntaDAO.findById(original.getCodigo())
+                .orElseThrow().getNombre()).isEqualTo("NOMBRE ORIGINAL");
+    }
+
+    @Test
+    void modificacionInformaDuplicadoEliminadoPorTextoSinRestaurar() {
+        Contexto contexto = crearContexto(1);
+        Pregunta original = crearPreguntaExistente(
+                contexto, "NOMBRE ORIGINAL", "TEXTO ORIGINAL", false);
+        crearPreguntaExistente(
+                contexto, "NOMBRE ELIMINADO", "TEXTO ELIMINADO", true);
+        CrearPreguntaRequest solicitud = solicitud(
+                contexto,
+                "NOMBRE NUEVO",
+                "TEXTO ELIMINADO",
+                null,
+                valores(contexto, "10.00"));
+
+        PreguntaConflictoException conflicto =
+                capturarConflictoModificacion(solicitud, original.getCodigo());
+
+        assertThat(conflicto.getConflicto().codigo())
+                .isEqualTo("PREGUNTA_DUPLICADA_ELIMINADA");
+        assertThat(conflicto.getConflicto().campoCoincidencia())
+                .isEqualTo("TEXTO");
+        assertThat(conflicto.getConflicto().restauracion()).isNull();
+        assertThat(preguntaDAO.findById(original.getCodigo())
+                .orElseThrow().getPregunta()).isEqualTo("TEXTO ORIGINAL");
+    }
+
+    @Test
+    void revierteActualizacionYPonderacionesSiFallaSuPersistencia() {
+        Contexto contexto = crearContexto(2);
+        Pregunta original = crearPreguntaExistente(
+                contexto, "NOMBRE ORIGINAL", "TEXTO ORIGINAL", false);
+        CrearPreguntaRequest solicitud = solicitud(
+                contexto,
+                "NOMBRE MODIFICADO",
+                "TEXTO MODIFICADO",
+                "DESCRIPCIÓN MODIFICADA",
+                valores(contexto, "4.00", "6.00"));
+        doAnswer(invocacion -> {
+            Iterable<PonderacionItem> ponderaciones =
+                    invocacion.getArgument(0);
+            for (PonderacionItem ponderacion : ponderaciones) {
+                entityManager.persist(ponderacion);
+            }
+            entityManager.flush();
+            throw new DataIntegrityViolationException(
+                    "Fallo simulado al guardar las nuevas ponderaciones");
+        }).when(ponderacionItemDAO)
+                .saveAllAndFlush(any(Iterable.class));
+
+        assertThatThrownBy(() -> gestorPregunta.modificarPregunta(
+                solicitud,
+                original.getCodigo()))
+                .isInstanceOf(DataIntegrityViolationException.class);
+
+        entityManager.clear();
+        Pregunta persistida = preguntaDAO.findById(original.getCodigo())
+                .orElseThrow();
+        assertThat(persistida.getNombre()).isEqualTo("NOMBRE ORIGINAL");
+        assertThat(persistida.getPregunta()).isEqualTo("TEXTO ORIGINAL");
+        assertThat(persistida.getDescripcion())
+                .isEqualTo("DESCRIPCION ORIGINAL");
+        assertThat(ponderacionItemDAO.findByPreguntaCodigoIn(
+                List.of(original.getCodigo())))
+                .singleElement()
+                .satisfies(ponderacion -> {
+                    assertThat(ponderacion.getPonderacion())
+                            .isEqualByComparingTo("10.00");
+                    assertThat(ponderacion.getItemOpcion().getIdItemOpcion())
+                            .isEqualTo(contexto.items().getFirst()
+                                    .getIdItemOpcion());
+                });
+    }
+
+    @Test
     void informaCoincidenciaEliminadaPorNombreConDatosOriginales() {
         Contexto contexto = crearContexto(1);
         Pregunta eliminada = crearPreguntaExistente(
@@ -758,6 +984,17 @@ class GestorPreguntaAltaIntegrationTest {
             CrearPreguntaRequest solicitud) {
         Throwable conflicto = org.assertj.core.api.Assertions.catchThrowable(
                 () -> gestorPregunta.crearPregunta(solicitud));
+        assertThat(conflicto).isInstanceOf(PreguntaConflictoException.class);
+        return (PreguntaConflictoException) conflicto;
+    }
+
+    private PreguntaConflictoException capturarConflictoModificacion(
+            CrearPreguntaRequest solicitud,
+            Integer codigoPregunta) {
+        Throwable conflicto = org.assertj.core.api.Assertions.catchThrowable(
+                () -> gestorPregunta.modificarPregunta(
+                        solicitud,
+                        codigoPregunta));
         assertThat(conflicto).isInstanceOf(PreguntaConflictoException.class);
         return (PreguntaConflictoException) conflicto;
     }

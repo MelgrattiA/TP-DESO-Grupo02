@@ -9,6 +9,7 @@ import org.springframework.web.bind.annotation.CrossOrigin;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -21,6 +22,7 @@ import com.CapitalHumano.trabajointegrador.dto.FactorCatalogoDTO;
 import com.CapitalHumano.trabajointegrador.dto.ItemOpcionCatalogoDTO;
 import com.CapitalHumano.trabajointegrador.dto.OpcionRespuestaCatalogoDTO;
 import com.CapitalHumano.trabajointegrador.dto.PreguntaCreadaDTO;
+import com.CapitalHumano.trabajointegrador.dto.PreguntaDetalleDTO;
 import com.CapitalHumano.trabajointegrador.dto.PreguntaDTO;
 import com.CapitalHumano.trabajointegrador.dto.PreguntaIAEntradaDTO;
 import com.CapitalHumano.trabajointegrador.service.GestorPregunta;
@@ -48,6 +50,14 @@ public class PreguntaController {
                 return ResponseEntity.badRequest().body(e.getMessage());
             }
         }
+
+    // Recupera los datos activos necesarios para precargar el formulario de edición.
+    @GetMapping("/{codigoPregunta}")
+    public ResponseEntity<PreguntaDetalleDTO> obtenerDetallePregunta(
+            @PathVariable Integer codigoPregunta) {
+        return ResponseEntity.ok(
+                gestorPregunta.obtenerDetallePregunta(codigoPregunta));
+    }
     //crea una nueva pregunta
     @PostMapping
     public ResponseEntity<PreguntaCreadaDTO> crearPregunta(
@@ -55,6 +65,18 @@ public class PreguntaController {
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(gestorPregunta.crearPregunta(solicitud));
     }
+
+    // Actualiza la pregunta indicada sin permitir cambiar su factor.
+    @PutMapping("/{codigoPregunta}")
+    public ResponseEntity<PreguntaCreadaDTO> modificarPregunta(
+            @PathVariable Integer codigoPregunta,
+            @Valid @RequestBody CrearPreguntaRequest preguntaModificada) {
+        return ResponseEntity.ok(
+                gestorPregunta.modificarPregunta(
+                        preguntaModificada,
+                        codigoPregunta));
+    }
+
 
     //restaura una pregunta eliminada  
     @PostMapping("/{codigo}/restaurar")
