@@ -71,3 +71,23 @@ export function restaurarPregunta(codigo) {
     method: "POST",
   });
 }
+
+export function obtenerDetallePregunta(codigoPregunta, signal) {
+  return solicitar(`/${encodeURIComponent(codigoPregunta)}`, { signal });
+}
+
+export function modificarPregunta(codigoPregunta, solicitud) {
+  return solicitar(`/${encodeURIComponent(codigoPregunta)}`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(solicitud),
+  });
+}
+
+export function eliminarPregunta(preguntaDTO) {
+  return solicitar("/eliminar", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(preguntaDTO),
+  });
+}

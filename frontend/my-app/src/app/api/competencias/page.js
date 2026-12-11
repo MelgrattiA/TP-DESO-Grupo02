@@ -103,7 +103,8 @@ function GestionarCompetenciasPageContent() {
   const [filtroNombre, setFiltroNombre] = useState("");
   const [errorFiltroCodigo, setErrorFiltroCodigo] = useState("");
   const [competencias, setCompetencias] = useState([]);
-  const [cargando, setCargando] = useState(true);
+  const [cargando, setCargando] = useState(false);
+  const [busquedaRealizada, setBusquedaRealizada] = useState(false);
   const [hayFiltrosActivos, setHayFiltrosActivos] = useState(false);
   const [mensajeErrorBusqueda, setMensajeErrorBusqueda] = useState("");
 
@@ -136,6 +137,7 @@ function GestionarCompetenciasPageContent() {
       if (!controlador.signal.aborted) {
         setCompetencias(Array.isArray(datos) ? datos : []);
         setHayFiltrosActivos(Boolean(codigo.trim() || nombre.trim()));
+        setBusquedaRealizada(true);
       }
     } catch (error) {
       if (!controlador.signal.aborted && error?.name !== "AbortError") {
@@ -158,38 +160,7 @@ function GestionarCompetenciasPageContent() {
   }, []);
 
   useEffect(() => {
-    const controlador = new AbortController();
-    controladorBusqueda.current = controlador;
-
-    buscarCompetencias("", "", controlador.signal)
-      .then((datos) => {
-        if (!controlador.signal.aborted) {
-          setCompetencias(Array.isArray(datos) ? datos : []);
-          setHayFiltrosActivos(false);
-        }
-      })
-      .catch((error) => {
-        if (!controlador.signal.aborted && error?.name !== "AbortError") {
-          const detalle = mensajeError(
-            error,
-            "No se pudieron cargar las competencias.",
-          );
-          if (detalle) {
-            setMensajeErrorBusqueda(detalle);
-          }
-        }
-      })
-      .finally(() => {
-        if (controladorBusqueda.current === controlador) {
-          controladorBusqueda.current = null;
-        }
-        if (!controlador.signal.aborted) {
-          setCargando(false);
-        }
-      });
-
     return () => {
-      controlador.abort();
       controladorBusqueda.current?.abort();
     };
   }, []);
@@ -691,8 +662,12 @@ function GestionarCompetenciasPageContent() {
             >
               Cargando competencias...
             </div>
-          ) : competencias.length === 0 ? (
+          ) : !busquedaRealizada ? (
             <div className="border border-gray-500 px-3 py-4 text-sm text-gray-600">
+              Ingresá los criterios y presioná Buscar para ver las competencias.
+            </div>
+          ) : competencias.length === 0 ? (
+              <div className="border border-gray-500 px-3 py-4 text-sm text-gray-600">
               {hayFiltrosActivos
                 ? "No se encontraron competencias que coincidan con los criterios ingresados."
                 : "No hay competencias activas registradas."}

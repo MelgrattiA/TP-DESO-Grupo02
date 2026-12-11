@@ -36,4 +36,10 @@ public class RegistroEliminacion {
 
     @Column(name = "hora", nullable = false)
     private LocalTime hora;
+
+    @Column(name = "nombre_entidad_eliminada", nullable = false)
+    private String NombreEntidadEliminada;
+
+    @Column(name = "tipo_entidad_eliminada", nullable = false)
+    private String TipoEntidadEliminada;
 }
