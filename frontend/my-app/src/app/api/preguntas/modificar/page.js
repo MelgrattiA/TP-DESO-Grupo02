@@ -9,9 +9,11 @@ import {
   obtenerItems,
   obtenerOpcionesRespuesta,
 } from "../../../../lib/preguntasApi";
-
-const MAX_NOMBRE = 100;
-const MAX_TEXTO = 500;
+import {
+  convertirACentavos,
+  obtenerMensajesErrorModificacion,
+  validarFormularioModificacion,
+} from "../../../../lib/modificarPreguntaForm.mjs";
 
 function ModificarPreguntaContent() {
   const router = useRouter();
@@ -58,7 +60,7 @@ function ModificarPreguntaContent() {
           setFactor((detalle.nombreFactor || detalle.factor || "").toUpperCase());
           setCodigoCompetencia(detalle.codigoCompetencia ?? null);
           setCodigoFactor(detalle.codigoFactor ?? null);
-          setNombrePregunta((detalle.nombrePregunta || detalle.pregunta || "").toUpperCase());
+          setNombrePregunta((detalle.nombre || detalle.nombrePregunta || "").toUpperCase());
           setTextoPregunta((detalle.pregunta || detalle.textoPregunta || "").toUpperCase());
           setDescripcion((detalle.descripcion || "").toUpperCase());
 
@@ -136,47 +138,15 @@ function ModificarPreguntaContent() {
   };
 
   const validar = () => {
-    const lista = [];
-    if (!nombrePregunta.trim()) {
-      lista.push("El campo Nombre de Pregunta es obligatorio.");
-    } else if (nombrePregunta.trim().length > MAX_NOMBRE) {
-      lista.push(`El campo Nombre de Pregunta no puede superar los ${MAX_NOMBRE} caracteres.`);
-    }
-
-    if (!textoPregunta.trim()) {
-      lista.push("El campo Pregunta es obligatorio.");
-    } else if (textoPregunta.trim().length > MAX_TEXTO) {
-      lista.push(`El campo Pregunta no puede superar los ${MAX_TEXTO} caracteres.`);
-    }
-
-    if (descripcion.trim().length > MAX_TEXTO) {
-      lista.push(`El campo Descripción no puede superar los ${MAX_TEXTO} caracteres.`);
-    }
-
-    if (!idOpcionRespuesta) {
-      lista.push("Debe seleccionar una Opción de Respuesta.");
-    } else if (itemsPonderacion.length === 0) {
-      lista.push("La Opción de Respuesta seleccionada no tiene ítems.");
-    } else {
-      let suma = 0;
-      let hayNegativo = false;
-      itemsPonderacion.forEach((it) => {
-        const val = Number(it.ponderacion);
-        if (Number.isNaN(val) || val < 0) {
-          hayNegativo = true;
-        } else {
-          suma += val;
-        }
-      });
-      if (hayNegativo) {
-        lista.push("Cada ponderación debe ser mayor o igual a 0.");
-      }
-      if (Math.abs(suma - 10) > 0.001) {
-        lista.push("Las ponderaciones de las opciones de respuesta deben sumar exactamente 10 puntos.");
-      }
-    }
-
-    return lista;
+    return validarFormularioModificacion({
+      codigoCompetencia,
+      codigoFactor,
+      nombre: nombrePregunta,
+      pregunta: textoPregunta,
+      descripcion,
+      idOpcionRespuesta,
+      itemsPonderacion,
+    });
   };
 
   const handleAceptar = async (e) => {
@@ -203,15 +173,15 @@ function ModificarPreguntaContent() {
         pregunta: textoPregunta.trim().toUpperCase(),
         descripcion: descripcion.trim().toUpperCase(),
         idOpcionRespuesta: Number(idOpcionRespuesta),
-        ponderaciones: itemsPonderacion.map((it) => ({
-          idItemOpcion: it.idItemOpcion,
-          ponderacion: Number(it.ponderacion),
+        ponderaciones: itemsPonderacion.map((item) => ({
+          idItemOpcion: item.idItemOpcion,
+          ponderacion:
+            Number(convertirACentavos(item.ponderacion)) / 100,
         })),
       });
       setExito(true);
     } catch (error) {
-      const msg = error?.message || "No se pudo modificar la pregunta.";
-      setErrores([msg]);
+      setErrores(obtenerMensajesErrorModificacion(error));
       if (error?.status === 409) {
         nombreInputRef.current?.focus();
       }
@@ -285,7 +255,7 @@ function ModificarPreguntaContent() {
                 <input
                   type="text"
                   value={competencia}
-                  disabled
+                  readOnly
                   className="rounded border border-gray-400 bg-gray-100 px-3 py-2 text-sm text-gray-700"
                 />
               </div>
@@ -297,7 +267,7 @@ function ModificarPreguntaContent() {
                 <input
                   type="text"
                   value={factor}
-                  disabled
+                  readOnly
                   className="rounded border border-gray-400 bg-gray-100 px-3 py-2 text-sm text-gray-700"
                 />
               </div>
@@ -392,7 +362,8 @@ function ModificarPreguntaContent() {
                             <input
                               type="number"
                               min={0}
-                              step="any"
+                              step="0.01"
+                              max={10}
                               value={item.ponderacion}
                               onChange={(e) => handleCambioPonderacion(idx, e.target.value)}
                               className="w-28 rounded border border-gray-400 px-2 py-1"
