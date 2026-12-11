@@ -3,6 +3,7 @@
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { backendFetch } from "../../../lib/backendApi";
+import { eliminarPregunta } from "../../../lib/preguntasApi";
 import SessionGuard from "../../../components/SessionGuard";
 
 const API_URL = "/preguntas";
@@ -19,6 +20,11 @@ function GestorPreguntasPageContent() {
     const [busquedaRealizada, setBusquedaRealizada] = useState(false);
     const [cargando, setCargando] = useState(false);
     const [mensajeError, setMensajeError] = useState("");
+
+    // Estado para el modal de CU23 (Dar de baja una Pregunta)
+    const [preguntaAEliminar, setPreguntaAEliminar] = useState(null);
+    const [eliminando, setEliminando] = useState(false);
+    const [mensajeEliminacionExitosa, setMensajeEliminacionExitosa] = useState("");
 
     useEffect(() => {
         const cargarCompetencias = async () => {
@@ -90,17 +96,63 @@ function GestorPreguntasPageContent() {
             factor: item.factor,
             pregunta: item.pregunta,
         });
-        router.push(`/preguntas/modificar?${params.toString()}`);
+        if (item.codigoPregunta ?? item.codigo) {
+            params.set("codigo", String(item.codigoPregunta ?? item.codigo));
+        }
+        router.push(`/api/preguntas/modificar?${params.toString()}`);
     };
 
     const handleEliminar = (item) => {
-        const params = new URLSearchParams({
-            competencia: item.competencia,
-            factor: item.factor,
-            pregunta: item.pregunta,
-        });
-        router.push(`/preguntas/eliminar?${params.toString()}`);
+        setMensajeError("");
+        setMensajeEliminacionExitosa("");
+        setPreguntaAEliminar(item);
     };
+
+    const confirmarEliminacion = async () => {
+        if (!preguntaAEliminar) return;
+        try {
+            setEliminando(true);
+            await eliminarPregunta({
+                competencia: preguntaAEliminar.competencia,
+                factor: preguntaAEliminar.factor,
+                pregunta: preguntaAEliminar.pregunta,
+            });
+            setMensajeEliminacionExitosa(
+                `Los datos de la pregunta "${preguntaAEliminar.pregunta}" han sido eliminados del sistema.`
+            );
+            setPreguntas((prev) =>
+                prev.filter(
+                    (p) =>
+                        !(
+                            p.competencia === preguntaAEliminar.competencia &&
+                            p.factor === preguntaAEliminar.factor &&
+                            p.pregunta === preguntaAEliminar.pregunta
+                        )
+                )
+            );
+        } catch (error) {
+            setPreguntaAEliminar(null);
+            setMensajeError(
+                error?.message || "No se pudo eliminar la pregunta."
+            );
+        } finally {
+            setEliminando(false);
+        }
+    };
+
+    const cerrarModalEliminacion = () => {
+        setPreguntaAEliminar(null);
+        setMensajeEliminacionExitosa("");
+    };
+
+    useEffect(() => {
+        if (!mensajeEliminacionExitosa) return;
+        const onKeyDown = () => {
+            cerrarModalEliminacion();
+        };
+        window.addEventListener("keydown", onKeyDown, { once: true });
+        return () => window.removeEventListener("keydown", onKeyDown);
+    }, [mensajeEliminacionExitosa]);
 
     const handleSalir = () => {
         router.push("/menu");
@@ -265,6 +317,60 @@ function GestorPreguntasPageContent() {
                     Salir
                 </button>
             </footer>
+
+            {preguntaAEliminar && (
+                <div
+                    role="dialog"
+                    aria-modal="true"
+                    aria-label="Dar de baja una Pregunta"
+                    className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
+                >
+                    <div className="w-full max-w-md rounded border border-gray-300 bg-white p-6 text-black shadow-lg">
+                        {mensajeEliminacionExitosa ? (
+                            <>
+                                <p className="mb-6 text-base">
+                                    {mensajeEliminacionExitosa}
+                                </p>
+                                <div className="flex justify-end">
+                                    <button
+                                        type="button"
+                                        onClick={cerrarModalEliminacion}
+                                        className="rounded bg-black px-5 py-2 text-sm font-medium text-white hover:bg-gray-800"
+                                    >
+                                        Aceptar
+                                    </button>
+                                </div>
+                            </>
+                        ) : (
+                            <>
+                                <p className="mb-6 text-base">
+                                    Los datos de la pregunta{" "}
+                                    <strong>{preguntaAEliminar.pregunta}</strong>{" "}
+                                    serán eliminados del sistema.
+                                </p>
+                                <div className="flex justify-end gap-3">
+                                    <button
+                                        type="button"
+                                        disabled={eliminando}
+                                        onClick={cerrarModalEliminacion}
+                                        className="rounded border border-gray-400 px-5 py-2 text-sm font-medium hover:bg-gray-100 disabled:opacity-50"
+                                    >
+                                        CANCELAR
+                                    </button>
+                                    <button
+                                        type="button"
+                                        disabled={eliminando}
+                                        onClick={confirmarEliminacion}
+                                        className="rounded bg-rose-700 px-5 py-2 text-sm font-medium text-white hover:bg-rose-800 disabled:opacity-50"
+                                    >
+                                        {eliminando ? "ELIMINANDO..." : "ELIMINAR"}
+                                    </button>
+                                </div>
+                            </>
+                        )}
+                    </div>
+                </div>
+            )}
         </div>
     );
 }

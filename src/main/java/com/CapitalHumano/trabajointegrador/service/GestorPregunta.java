@@ -101,7 +101,7 @@ public class GestorPregunta {
         String factor = pregunta.getFactor().getNombre();
         String nomPregunta = pregunta.getNombre();
         
-        return new PreguntaDTO(competencia, factor, nomPregunta);
+        return new PreguntaDTO(pregunta.getCodigo(), competencia, factor, nomPregunta);
     }
 
     // Arma los datos de edición y sus ponderaciones ordenadas para el formulario.
