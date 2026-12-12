@@ -6,6 +6,16 @@ Trabajo Practico de Desarollo de Software 2026-UTN Santa Fe
 - Docker Desktop con Docker Compose.
 - Java compatible con el proyecto y Node.js/npm.
 
+## Pruebas unitarias y cobertura
+
+Ejecutá las pruebas unitarias de los tres servicios con cobertura exigida desde la raíz:
+
+```bash
+./mvnw -Dtest=CandidatoAuthServiceTest,GestorCompetenciaTest,GestorFactorTest verify
+```
+
+JaCoCo valida que `CandidatoAuthService`, `GestorCompetencia` y `GestorFactor` tengan al menos un 80% de cobertura de líneas cada uno. El reporte HTML se genera en `target/site/jacoco/index.html`. Para ejecutar toda la suite de pruebas, usá `./mvnw verify`.
+
 ## Iniciar PostgreSQL y LDAP con Docker
 
 La primera vez, asegurate de que Docker esté iniciado. Desde la carpeta raíz del repositorio, ejecutá:
