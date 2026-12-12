@@ -66,7 +66,10 @@ export async function backendFetch(ruta, opciones = {}) {
     ...fetchOptions,
     credentials: "same-origin",
     headers: {
-      ...(opciones.body ? { "Content-Type": "application/json" } : {}),
+      // Con FormData el navegador define solo el Content-Type (multipart + boundary).
+      ...(opciones.body && !(opciones.body instanceof FormData)
+        ? { "Content-Type": "application/json" }
+        : {}),
       ...headers,
       ...(csrfToken ? { "X-CSRF-TOKEN": csrfToken } : {}),
     },

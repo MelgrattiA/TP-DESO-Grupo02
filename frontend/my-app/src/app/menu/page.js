@@ -10,6 +10,7 @@ const ENLACES_CONSULTOR = [
   { nombre: "Gestionar competencias", ruta: "/api/competencias" },
   { nombre: "Gestionar preguntas", ruta: "/api/preguntas" },
   { nombre: "Gestionar opciones de respuesta", ruta: "/api/opciones-respuesta" },
+  { nombre: "Importar candidatos", ruta: "/api/candidatos/importar" },
   { nombre: "Evaluar candidatos", ruta: "/api/evaluar" },
   { nombre: "Emitir orden de mérito", ruta: "/api/orden-merito" },
 ];
