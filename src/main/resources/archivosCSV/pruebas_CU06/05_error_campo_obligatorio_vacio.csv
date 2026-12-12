@@ -1,0 +1,3 @@
+Nro candidato;Apellido;Nombre;Nro documento;Tipo documento;Fecha de nacimiento;Género;Nacionalidad;Email;Escolaridad;Eliminado
+90010;Sosa;Diego;35111999;DNI;1990-08-14;H;Argentina;diego.sosa@ejemplo.com;Universitario;False
+90011;;Carla;39222888;DNI;1996-04-22;M;Argentina;carla.error@ejemplo.com;Terciario;False
