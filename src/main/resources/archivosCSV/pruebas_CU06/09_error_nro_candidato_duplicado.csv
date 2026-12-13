@@ -1,0 +1,3 @@
+Nro candidato;Apellido;Nombre;Nro documento;Tipo documento;Fecha de nacimiento;Género;Nacionalidad;Email;Escolaridad;Eliminado
+90015;Molina;Andrea;40123123;DNI;1998-03-05;M;Argentina;andrea.molina@ejemplo.com;Universitario;False
+90015;Molina;Andrea;40123123;DNI;1998-03-05;M;Argentina;andrea.dup@ejemplo.com;Universitario;False

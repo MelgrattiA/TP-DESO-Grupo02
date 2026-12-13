@@ -8,8 +8,10 @@ import SessionGuard from "../../components/SessionGuard";
 const ENLACES_CONSULTOR = [
   { nombre: "Gestionar puestos", ruta: "/api/puestos" },
   { nombre: "Gestionar competencias", ruta: "/api/competencias" },
+  { nombre: "Gestionar factores", ruta: "/api/factores" },
   { nombre: "Gestionar preguntas", ruta: "/api/preguntas" },
   { nombre: "Gestionar opciones de respuesta", ruta: "/api/opciones-respuesta" },
+  { nombre: "Importar candidatos", ruta: "/api/candidatos/importar" },
   { nombre: "Evaluar candidatos", ruta: "/api/evaluar" },
   { nombre: "Emitir orden de mérito", ruta: "/api/orden-merito" },
 ];

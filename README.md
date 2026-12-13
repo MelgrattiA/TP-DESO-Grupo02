@@ -1,10 +1,88 @@
 # TP-DESO-Grupo02
 Trabajo Practico de Desarollo de Software 2026-UTN Santa Fe
 
+# Integrantes
+- Williams Condori
+- Faustino VanOpstal
+- Lucas Dalosto
+- Brian Briani
+- Alex Melgratti
+
 ## Requisitos
 
 - Docker Desktop con Docker Compose.
-- Java compatible con el proyecto y Node.js/npm.
+- Java 25 y Node.js/npm. El repositorio no fija una versión de Node.js ni de npm.
+
+## Tecnologías y versiones
+
+Las dependencias de Spring sin versión explícita usan las versiones administradas por `spring-boot-starter-parent`.
+
+| Área | Tecnología | Versión |
+|---|---|---|
+| Backend | Java | 25 |
+| Backend | Spring Boot | 4.1.2 |
+| Backend | Maven Wrapper | Incluido en el repositorio |
+| Frontend | Next.js | 16.4.6 |
+| Frontend | React / React DOM | 19.3.0 |
+| Frontend | Tailwind CSS | 4.3.3 |
+| Base de datos | PostgreSQL | 18.6 |
+| Autenticación | OpenLDAP | 1.5.0 |
+| Entorno | Docker Compose | Se requiere Docker Desktop; la versión no está fijada en el repositorio |
+
+### Dependencias del backend Spring Boot
+
+#### Ejecución
+
+| Dependencia | Uso |
+|---|---|
+| `spring-boot-starter-data-jpa` | Persistencia y acceso a datos con JPA/Hibernate |
+| `spring-boot-starter-webmvc` | API HTTP y controladores web |
+| `spring-boot-starter-validation` | Validación de solicitudes y datos |
+| `spring-boot-starter-security` | Autenticación y autorización |
+| `spring-security-ldap` | Autenticación de consultores contra LDAP |
+| `org.postgresql:postgresql` | Driver JDBC para PostgreSQL |
+| `org.apache.commons:commons-csv` 1.14.0 | Lectura e importación de archivos CSV |
+| `spring-boot-devtools` | Herramientas de desarrollo; dependencia opcional de ejecución |
+| `org.projectlombok:lombok` | Generación de código repetitivo durante la compilación; dependencia opcional |
+
+#### Pruebas
+
+| Dependencia | Uso |
+|---|---|
+| `spring-security-test` | Utilidades para probar la configuración de seguridad |
+| `spring-boot-starter-data-jpa-test` | Pruebas de persistencia JPA |
+| `spring-boot-starter-webmvc-test` | Pruebas de controladores MVC |
+| `spring-boot-testcontainers` | Integración de Spring Boot con Testcontainers |
+| `org.testcontainers:testcontainers-postgresql` | PostgreSQL aislado para pruebas de integración |
+
+#### Herramientas de compilación y cobertura
+
+- `spring-boot-maven-plugin`: ejecución y empaquetado de la aplicación Spring Boot.
+- `maven-compiler-plugin`: compilación de código Java y procesamiento de anotaciones de Lombok.
+- JaCoCo 0.8.14: generación del reporte y verificación de cobertura.
+
+### Dependencias principales del frontend
+
+| Paquete | Versión |
+|---|---|
+| `next` | 16.4.6 |
+| `react` / `react-dom` | 19.3.0 |
+| `tailwindcss` / `@tailwindcss/turbopack` | 4.3.3 |
+| `eslint` | `^9` |
+| `eslint-config-next` | 16.4.6 |
+| `babel-plugin-react-compiler` | 1.0.0 |
+
+Las versiones se pueden consultar en [pom.xml](./pom.xml), [package.json del frontend](./frontend/my-app/package.json) y [docker-compose.yml](./docker-compose.yml).
+
+## Pruebas unitarias y cobertura
+
+Ejecutá las pruebas unitarias de los tres servicios con cobertura exigida desde la raíz:
+
+```bash
+./mvnw -Dtest=CandidatoAuthServiceTest,GestorCompetenciaTest,GestorFactorTest verify
+```
+
+JaCoCo valida que `CandidatoAuthService`, `GestorCompetencia` y `GestorFactor` tengan al menos un 80% de cobertura de líneas cada uno. El reporte HTML se genera en `target/site/jacoco/index.html`. Para ejecutar toda la suite de pruebas, usá `./mvnw verify`.
 
 ## Iniciar PostgreSQL y LDAP con Docker
 
@@ -118,6 +196,7 @@ El frontend está en `localhost:3000` y el backend en `localhost:8080`. Next.js 
 - Puestos (consultor): http://localhost:3000/api/puestos
 - Factores: http://localhost:3000/api/factores
 - Preguntas (consultor): http://localhost:3000/api/preguntas
+- Importar candidatos (consultor): http://localhost:3000/api/candidatos/importar
 - Evaluar candidatos (consultor): http://localhost:3000/api/evaluar
 - Orden de mérito (consultor): http://localhost:3000/api/orden-merito
 - Instrucciones y respuesta del cuestionario (candidato): ingresá desde el acceso; las pantallas no reciben ni muestran la clave en la URL.

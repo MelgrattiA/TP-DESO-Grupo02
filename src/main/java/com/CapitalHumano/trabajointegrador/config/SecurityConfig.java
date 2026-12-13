@@ -46,7 +46,9 @@ public class SecurityConfig {
                 // Las funciones de administración y evaluación son del consultor.
                 .requestMatchers(
                         "/api/puestos/**",
+                        "/api/candidatos/**",
                         "/api/competencias/**",
+                        "/api/factores/**",
                         "/api/preguntas/**",
                         "/api/OpcionRespuesta/**",
                         "/api/evaluar/**",

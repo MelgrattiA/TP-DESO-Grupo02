@@ -15,6 +15,21 @@ public interface FactorDAO extends JpaRepository<Factor, Integer> {
     List<Factor> findByCompetenciaCodigoAndEliminadoFalseOrderByNroOrdenAsc(
             Integer codigoCompetencia);
 
+    List<Factor> findByCompetenciaCodigoOrderByNroOrdenAsc(Integer codigoCompetencia);
+
+    boolean existsByCompetenciaCodigoAndNroOrden(
+            Integer codigoCompetencia,
+            Integer nroOrden);
+
+    @Query("""
+            SELECT COUNT(f) > 0
+            FROM Factor f
+            WHERE f.eliminado = false
+              AND upper(function('btrim', f.nombre)) = :nombreNormalizado
+            """)
+    boolean existeActivoPorNombreNormalizado(
+            @Param("nombreNormalizado") String nombreNormalizado);
+
     @Query("""
             SELECT f
             FROM Factor f

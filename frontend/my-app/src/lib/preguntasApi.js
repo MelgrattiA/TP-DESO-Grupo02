@@ -20,6 +20,9 @@ async function solicitar(ruta, opciones = {}) {
   try {
     return await backendFetch(`${API_BASE}${ruta}`, opciones);
   } catch (error) {
+    if (error.name === "AbortError") {
+      throw error;
+    }
     throw new PreguntasApiError(
       error.status,
       error.payload,

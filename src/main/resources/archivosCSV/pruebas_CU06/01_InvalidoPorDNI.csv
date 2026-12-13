@@ -1,0 +1,5 @@
+Nro candidato;Apellido;Nombre;Nro documento;Tipo documento;Fecha de nacimiento;Género;Nacionalidad;Email;Escolaridad;Eliminado
+90001;Gomez;Lucas;38123456;DNI;1994-05-12;H;Argentina;lucas.gomez@ejemplo.com;Universitario;False
+90002;Fernandez;Valentina;40987654;LC;1998-11-23;M;Argentina;valen.fernandez@ejemplo.com;Terciario;False
+90003;Rodriguez;Martin;29456789;LE;1982-02-08;H;Uruguaya;martin.rodriguez@ejemplo.com;Secundario;
+90004;Silva;Camila;AA123456;PP;1996-07-30;M;Chilena;camila.silva@ejemplo.com;Posgrado;False
