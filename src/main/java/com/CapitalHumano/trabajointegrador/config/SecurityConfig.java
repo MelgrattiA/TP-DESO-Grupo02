@@ -48,6 +48,7 @@ public class SecurityConfig {
                         "/api/puestos/**",
                         "/api/candidatos/**",
                         "/api/competencias/**",
+                        "/api/factores/**",
                         "/api/preguntas/**",
                         "/api/OpcionRespuesta/**",
                         "/api/evaluar/**",

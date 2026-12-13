@@ -87,4 +87,10 @@ class EstadoCuestionarioStateTest {
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessage("El cuestionario posee un estado no soportado");
     }
+
+    @Test
+    void desdeIdDevuelveUnaImplementacionConcretaDelEstado() {
+        assertThat(EstadoCuestionarioState.desdeId(EstadoCuestionarioState.ID_ACTIVO))
+                .isInstanceOf(EstadoActivo.class);
+    }
 }

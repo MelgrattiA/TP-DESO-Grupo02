@@ -40,6 +40,17 @@ class FactorDAOIntegrationTest {
                 factor(982002, "Alfa de prueba", 2, competencia, false),
                 factor(982003, "Beta de prueba", 3, competencia, true)));
 
+        assertThat(factorDAO.existeActivoPorNombreNormalizado("ZETA DE PRUEBA"))
+                .isTrue();
+        assertThat(factorDAO.existeActivoPorNombreNormalizado("BETA DE PRUEBA"))
+                .isFalse();
+        assertThat(factorDAO.existsByCompetenciaCodigoAndNroOrden(
+                competencia.getCodigo(), 3))
+                .isTrue();
+        assertThat(factorDAO.findByCompetenciaCodigoOrderByNroOrdenAsc(
+                        competencia.getCodigo()))
+                .hasSize(3);
+
         List<Factor> encontrados =
                 factorDAO.buscarFactores("%prueba%", "%de%");
 
