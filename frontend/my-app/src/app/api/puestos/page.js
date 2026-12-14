@@ -71,24 +71,6 @@ function GestionarPuestosPageContent() {
     router.push("/menu");
   };
 
-  const handleModificar = (item) => {
-    const params = new URLSearchParams({
-      codigo: item.codigo,
-      nombre: item.nombre,
-      empresa: item.empresa,
-    });
-    router.push(`/puestos/modificar?${params.toString()}`);
-  };
-
-  const handleEliminar = (item) => {
-    const params = new URLSearchParams({
-      codigo: item.codigo,
-      nombre: item.nombre,
-      empresa: item.empresa,
-    });
-    router.push(`/puestos/eliminar?${params.toString()}`);
-  };
-
   const handleSalir = () => {
     router.push("/menu");
   };
@@ -232,14 +214,12 @@ function GestionarPuestosPageContent() {
                             </button>
                             <button
                               type="button"
-                              onClick={() => handleModificar(item)}
                               className="bg-black text-white text-xs px-3 py-1 rounded hover:bg-gray-800 cursor-pointer"
                             >
                               Modificar
                             </button>
                             <button
                               type="button"
-                              onClick={() => handleEliminar(item)}
                               className="bg-black text-white text-xs px-3 py-1 rounded hover:bg-gray-800 cursor-pointer"
                             >
                               Eliminar
